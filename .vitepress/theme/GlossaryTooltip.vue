@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, nextTick } from 'vue'
-import { useRoute } from 'vitepress'
+import { withBase } from 'vitepress'
 
 // Renders the hover card for terms wrapped by the glossary markdown plugin.
 // One floating card is reused for every term rather than one per term.
@@ -63,7 +63,12 @@ const show = (el: HTMLElement) => {
   anchorEl = el
   term.value = el.dataset.term ?? ''
   definition.value = el.dataset.def ?? ''
-  href.value = el.dataset.href ?? ''
+  // The markdown plugin emits a root-relative path. VitePress applies `base`
+  // to markdown links but not to a raw data attribute, so it has to be applied
+  // here — otherwise every "Read more" 404s when the site is served from a
+  // subpath (e.g. GitHub Pages at /<repo>/).
+  const raw = el.dataset.href ?? ''
+  href.value = raw ? withBase(raw) : ''
   visible.value = true
   position()
 }
@@ -96,8 +101,6 @@ const onDocClick = (e: MouseEvent) => {
   if (card.value?.contains(e.target as Node)) return
   hide()
 }
-
-const route = useRoute()
 
 onMounted(() => {
   document.addEventListener('mouseover', onOver)
