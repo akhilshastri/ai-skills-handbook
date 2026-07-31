@@ -2,3 +2,6 @@ node_modules/
 .vitepress/cache/
 .vitepress/dist/
 .idea/
+
+# Working notes for contributors, not part of the published handbook
+plan/
