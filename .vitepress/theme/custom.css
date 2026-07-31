@@ -171,3 +171,29 @@
 .glossary-card__link:hover {
   text-decoration: underline;
 }
+
+/**
+ * Mermaid label metrics
+ * Mermaid measures a label's height off the span (line-height 24px) and sizes
+ * the foreignObject to match, but VitePress's prose rule sets `line-height:
+ * 28px` on the <p> the label actually renders into. Every wrapped line then
+ * renders 4px taller than measured, and because foreignObject clips by
+ * default, the last line gets cut off.
+ *
+ * Inheriting the line-height puts render back in step with measurement;
+ * `overflow: visible` is a safety net so any residual mismatch overflows
+ * visibly rather than silently truncating.
+ * -------------------------------------------------------------------------- */
+
+.vp-doc .mermaid foreignObject {
+  overflow: visible;
+}
+
+.vp-doc .mermaid foreignObject p,
+.vp-doc .mermaid .nodeLabel p,
+.vp-doc .mermaid .edgeLabel p,
+.vp-doc .mermaid .label p {
+  margin: 0;
+  padding: 0;
+  line-height: inherit;
+}
