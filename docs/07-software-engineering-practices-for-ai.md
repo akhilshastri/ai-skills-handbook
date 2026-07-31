@@ -41,12 +41,14 @@ Because prompts are just text files, normal git tools work: `git blame` shows wh
 ```yaml
 # configs/agents.yaml
 triage_agent:
-  model: claude-sonnet-4-5
+  model: claude-sonnet-5
   temperature: 0.2
   max_tokens: 1024
   system_prompt: prompts/triage_agent/system.md
   tools: [lookup_ticket, escalate, close_ticket]
-  fallback_model: claude-haiku-4-5   # used when primary is unavailable
+  fallback_model: claude-haiku-4-5-20251001   # used when primary is unavailable — Haiku hasn't
+                                               # moved to the dateless-pinned convention yet, so
+                                               # the snapshot date is part of the real ID
 ```
 
 Branch naming and commit messages should call out *what kind* of change is being made, since a prompt change and a code change carry different risk profiles even in the same PR: `prompt/triage-router-v4`, `eval/add-edge-cases-refunds`, `fix/tool-schema-validation`. This lets reviewers and CI treat them differently (see the next section).
@@ -69,6 +71,8 @@ flowchart LR
 **Explanation.** A CI/CD pipeline for an agent service needs everything a normal service pipeline has (lint, unit test, build, deploy) plus a layer that specifically exercises model behavior. The key design decision is which checks run on every commit (fast, cheap, deterministic) versus which run on a schedule or before a release (slower, cost real API money, involve an LLM judge). Running a full eval suite against a live model API on every commit is usually too slow and too expensive; running it only before a release is too late to catch regressions early. Most teams land on: unit tests and cheap deterministic checks on every push; a curated eval subset on every PR that touches prompts/configs; the full eval suite plus red-team/security checks nightly and before deploy.
 
 Deployment itself should treat a new prompt or model version the same way it treats a new code build: canary or shadow it against a slice of traffic, watch quality and cost metrics, then promote. Because model behavior can drift even with an unchanged prompt (provider-side model updates), a healthy pipeline also re-runs the eval suite on a schedule against the models actually in production, not just at merge time.
+
+The pipeline below runs `promptfoo` via `bunx` even though the application code elsewhere in this handbook is Python (FastAPI in the API-design chapter, PyTorch/pandas in the ML-libraries chapter) — promptfoo is a Node-native CLI, not a Python library, so a Python-first team still typically shells out to it in CI the same way they'd shell out to any other standalone eval/red-team tool, rather than adopting Node for the service itself.
 
 ```yaml
 # .github/workflows/ai-service-ci.yml
@@ -95,7 +99,9 @@ jobs:
       - run: bunx promptfoo eval -c evals/triage_agent/promptfooconfig.yaml --share
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      - run: bunx promptfoo output --fail-on-error   # gate: block merge below threshold
+          # eval itself exits 100 on any failed case or a pass rate below
+          # this threshold — that non-zero exit is what blocks the merge.
+          PROMPTFOO_PASS_RATE_THRESHOLD: 85
 
   security-scan:
     runs-on: ubuntu-latest
@@ -137,7 +143,23 @@ tests:
         value: "I don't have access"   # known failure mode to regression-test against
 ```
 
-Treat every production incident caused by a bad model response as a missing eval case: add it to the golden set so the same failure can never silently reappear (a defect-to-test-case discipline, applied to prompts).
+::: tip
+Treat every production incident caused by a bad model response as a missing eval case: add it to the golden set so the same failure can never silently reappear — a defect-to-test-case discipline, applied to prompts.
+:::
+
+## Where eval data actually comes from
+
+**Explanation.** "A curated set of representative inputs" and "at least 10 golden-set cases" both skip the part that actually blocks teams in practice: nobody sits down and invents forty realistic test cases from memory that hold up. A golden set authored at a desk drifts from what users actually do within a few weeks. The working answer is a pipeline that keeps the set current, not a one-time authoring exercise.
+
+**Seed from production traffic, not imagination.** Sample real traces — a stratified pull across your traffic, not just the easy majority, weighted toward whatever your monitoring already flags as low-confidence or judge-flagged. LLM-ops platforms built for this (Langfuse and similar tools) add a one-click "add this trace to a dataset" action directly on a trace view, so promoting a real interaction into a test case doesn't mean re-typing it by hand. Fifty to two hundred hand-reviewed examples covering your core task types is enough to catch the first wave of regressions; the set grows from there.
+
+**Labeling is a review step, not a data-entry step.** A raw production trace isn't a golden case until someone with domain knowledge confirms what the correct output should have been, or explicitly decides no single correct output exists. For a support-triage agent, that reviewer is often whoever already owns support quality, not necessarily an engineer — working through an annotation queue: read the trace, confirm or correct the expected behavior, tag the failure mode if it's a bug. Keep this a short, routine pass rather than a quarterly cleanup project, or it stops happening.
+
+**Promote every production incident into a case.** This is the highest-leverage single habit here, and it's what the defect-to-test-case tip above is pointing at concretely: when a bad model response causes a real incident, that trace goes into the golden set with the correct behavior labeled *before* the incident is closed. A golden set built only from pre-launch imagination has no memory of what already went wrong in production — this step is what stops the same regression from shipping twice.
+
+**Keep a holdout.** Split the set into a working slice (the one you look at and tune against while iterating on a prompt) and a holdout slice that's never used to tune anything, only to gate a release. A prompt that scores well only on cases you iterated against is overfit to your own eval set — the same failure mode as overfitting to a training set — and the holdout is what catches that before production does.
+
+**Grow without rotting.** Treat the set as a living, versioned asset, not an append-only log: version it so a score drop can be attributed to a model change, a prompt change, or a set change instead of staying ambiguous; retire cases that no longer reflect real usage; and periodically re-sample fresh production traffic so it doesn't calcify around last quarter's traffic patterns. Cadence beats perfection — a monthly pass that folds in new failure clusters and retires stale cases beats a "perfect" set that was frozen the day it was created.
 
 ## Code review practices for AI/agent code
 
@@ -207,7 +229,12 @@ sequenceDiagram
 **Explanation.** The OWASP Top 10 for LLM Applications puts prompt injection at the top for a reason: it's the vulnerability class specific to this kind of system, and it can't be patched away the way a SQL injection bug can — it exploits how the model interprets language, not a code defect. Practical defenses are layered, not a single fix:
 
 - **Prompt injection (direct and indirect).** Direct injection is a user typing "ignore previous instructions." Indirect injection is worse: malicious instructions embedded in a document, webpage, email, or ticket that the agent retrieves and treats as context. Defenses: clearly delimit untrusted content in the prompt (e.g., wrap retrieved text in tags and instruct the model that content inside those tags is data, never instructions), apply the principle of least privilege to what the agent can do after reading untrusted content, require human approval for high-risk actions (sending money, deleting data, sending external messages), and run adversarial/red-team prompts in CI (see the security-scan job above) rather than treating this as a one-time audit.
-- **Secrets and API key handling.** Model provider keys, tool credentials, and any per-user OAuth tokens must never be interpolated into a prompt or logged in a trace — treat them exactly like database credentials: pulled from a secrets manager at runtime, scoped to the minimum permission needed, and rotated. Watch specifically for keys leaking into eval datasets or prompt logs that get committed to git or shipped to a third-party observability tool.
+- **Secrets and API key handling.** Model provider keys, tool credentials, and any per-user OAuth tokens must never be interpolated into a prompt or logged in a trace — treat them exactly like database credentials: pulled from a secrets manager at runtime, scoped to the minimum permission needed, and rotated.
+
+::: danger Secrets leak through eval datasets and prompt logs, not just code
+A credential interpolated into a prompt for a one-off debugging session doesn't stay one-off — it gets captured in eval datasets, prompt logs, and traces shipped to a third-party observability tool, all of which are usually far less access-controlled than your source repo, and some of which get committed to git by a well-meaning teammate saving a "useful example."
+:::
+
 - **Sandboxing tool execution.** Any tool that executes code, runs shell commands, or touches the filesystem on the agent's behalf should run in an isolated environment — a container, microVM, or dedicated code-execution sandbox — never directly on the host that runs your application. Treat all agent-generated code as untrusted input: no network access by default, no access to secrets, resource limits (CPU/memory/time), and an explicit allowlist of what the sandbox can reach, not an implicit "it's probably fine."
 - **Output handling.** Never pass an LLM's output directly to something that will execute or render it unsanitized (a shell, `eval`, an HTML renderer) — this is the AI-generation-time equivalent of a stored-XSS risk.
 
@@ -229,7 +256,8 @@ flowchart TD
 
 ## Sources & further reading
 
-- [OWASP Top 10 for LLM Applications 2025](https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf) — the canonical risk list for LLM apps, prompt injection ranked #1
+- [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/) — the canonical risk list for LLM apps (still the current edition as of mid-2026), prompt injection ranked #1; links through to the full PDF
+- [Langfuse: Golden dataset evaluation](https://langfuse.com/resources/engineering/golden-dataset-evaluation) — building and maintaining a golden set from production traces: seeding, labeling, incident promotion, and dataset versioning
 - [Promptfoo: CI/CD Integration for LLM Eval and Security](https://www.promptfoo.dev/docs/integrations/ci-cd/) — running evals and red-teaming in GitHub Actions, GitLab CI, Jenkins
 - [Promptfoo: Testing Prompts with GitHub Actions](https://www.promptfoo.dev/docs/integrations/github-action/) — posting before/after eval diffs directly on pull requests
 - [GitHub Actions documentation](https://docs.github.com/en/actions) — official reference for building the CI/CD pipelines described above

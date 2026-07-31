@@ -90,8 +90,10 @@ inputs = tokenizer(texts, padding=True, truncation=True, return_tensors="pt").to
 with torch.no_grad():                            # no gradient tracking during inference
     outputs = model(**inputs)
 
-# Mean-pool token embeddings into one vector per input — a common embedding pattern
-embeddings = outputs.last_hidden_state.mean(dim=1)
+# Mean-pool token embeddings into one vector per input, ignoring padding positions
+mask = inputs["attention_mask"].unsqueeze(-1)              # (batch, seq_len, 1)
+summed = (outputs.last_hidden_state * mask).sum(dim=1)      # zero out padded tokens first
+embeddings = summed / mask.sum(dim=1).clamp(min=1e-9)        # then average over real tokens only
 ```
 
 Three details matter more than any others in production inference code:
@@ -100,7 +102,34 @@ Three details matter more than any others in production inference code:
 2. **`torch.no_grad()`** (or `torch.inference_mode()`) — without it, PyTorch builds a computation graph for backpropagation you'll never use, wasting memory and time.
 3. **Device placement** — both the model *and* the input tensors must be on the same device (`cpu`, `cuda`, or `mps` on Apple Silicon), or you'll get a runtime error.
 
+::: danger
+Never mean-pool `last_hidden_state` with a plain `.mean(dim=1)` on a padded batch. Padded positions still produce hidden states, and an unmasked mean folds them into the average — the shorter the text relative to the longest item in the batch, the more its embedding gets diluted by padding noise. Always multiply by `attention_mask` before summing, then divide by the mask's row sums, as shown above.
+:::
+
 For pure PyTorch checkpoints (not Hugging Face models), the equivalent load pattern is `model.load_state_dict(torch.load("weights.pt", weights_only=True))` followed by the same `eval()` / `no_grad()` discipline.
+
+### Batched inference: why padding turns N calls into one
+
+Calling a model once per input pays the same fixed costs — Python-to-C++ dispatch, CUDA kernel launch, memory allocation — every single time. Batching amortizes those costs across many inputs in a single forward pass, which is why every serving framework (vLLM, TorchServe, Triton, the Hugging Face `pipeline` API) batches by default rather than looping.
+
+The mechanics: `tokenizer(texts, padding=True)` finds the longest sequence in the batch and pads every shorter one to match, so the whole batch can live in one rectangular tensor of shape `(batch_size, seq_len)`. The `attention_mask` returned alongside it records which positions are real tokens (`1`) versus padding (`0`) — the model attends over the mask internally, but *you* are responsible for applying it again during any pooling step you add on top, which is exactly the bug fixed above.
+
+```mermaid
+flowchart LR
+    T1["'How do I reset my password?'"] --> TOK[Tokenizer<br/>padding=True, truncation=True]
+    T2["'Refund policy'"] --> TOK
+    T3["'...'"] --> TOK
+    TOK --> IDS["input_ids: (batch, seq_len)<br/>padded to longest sequence"]
+    TOK --> MASK["attention_mask: (batch, seq_len)<br/>1 = real token, 0 = padding"]
+    IDS --> FWD[Single batched<br/>forward pass]
+    MASK --> FWD
+    FWD --> HID["last_hidden_state: (batch, seq_len, hidden_dim)"]
+    HID --> POOL["Masked mean pool<br/>using attention_mask"]
+    MASK --> POOL
+    POOL --> EMB["embeddings: (batch, hidden_dim)<br/>one vector per input"]
+```
+
+Two things to tune once batching works: **batch size** trades throughput for memory — larger batches use the GPU more efficiently but risk out-of-memory errors, so production services usually cap it and queue overflow requests; and **bucketing** (grouping inputs of similar length before batching) reduces wasted compute on padding when your input lengths vary widely, which matters once you're batching hundreds of documents rather than a handful of chat turns.
 
 ## TensorFlow / Keras: the same job, a different API
 
@@ -166,15 +195,55 @@ flowchart LR
     E --> F[Agent decision layer<br/>tool routing, context selection]
 ```
 
-Two performance habits separate reliable agentic pipelines from flaky ones:
+Two performance habits separate reliable agentic pipelines from flaky ones: **batch, don't loop** — tokenize and run a batch through the model in one forward pass rather than calling it once per item, as covered above — and keep tensor dtypes and devices consistent, which is subtle enough to deserve its own walkthrough.
 
-- **Batch, don't loop.** Calling a model once per item (one embedding call per document) is dramatically slower than tokenizing and running a batch through the model in one forward pass. Vectorize as far upstream (NumPy/Pandas) and as far into the model call (batched tensors) as you can.
-- **Keep tensor dtypes and devices consistent.** A silent `float64` NumPy array flowing into a `float32` PyTorch model, or a CPU tensor meeting a GPU model, is one of the most common sources of subtle bugs and slowdowns in production inference code. Cast explicitly (`.astype(np.float32)`, `.to(device)`) at pipeline boundaries rather than relying on implicit conversion.
+### Dtype and device pitfalls
+
+Every tensor carries two properties that don't show up when you `print()` it casually but will break or silently degrade a pipeline if they drift: **dtype** (the numeric precision — `float32`, `float16`, `bfloat16`, `int64`, ...) and **device** (`cpu`, `cuda:0`, `mps`). Mismatches between the boundary where your data was produced and the boundary where a model consumes it are one of the most common sources of both hard crashes and silent slowdowns in production inference code.
+
+```mermaid
+flowchart TD
+    A[NumPy array from JSON /<br/>Pandas column] --> B{dtype matches<br/>model's expected dtype?}
+    B -->|"no (float64 vs float32)"| C[RuntimeError, or silent<br/>upcast that doubles memory<br/>and halves throughput]
+    B -->|yes, cast explicitly| D{Tensor and model<br/>on same device?}
+    D -->|no| E["RuntimeError:<br/>Expected all tensors on same device"]
+    D -->|"yes (.to(device) on both)"| F[Correct, fast<br/>forward pass]
+    C -.->|"fix: .astype(np.float32)<br/>or dtype=torch.float32"| D
+```
+
+Two concrete rules follow from this:
+
+- **Cast explicitly at every pipeline boundary**, rather than relying on implicit conversion: `.astype(np.float32)` coming out of Pandas/NumPy, `.to(device)` on both the model and every input tensor. Don't assume the array you got from a JSON API response or a Pandas column already matches what the model expects — `json.loads` and Pandas both default to 64-bit floats, while most models are trained and served in 32-bit or lower.
+- **Prefer `float16`/`bfloat16` for inference where the hardware supports it.** Halving the byte width roughly halves memory use and often speeds up inference on modern GPUs, at a precision cost that's usually negligible for embedding and classification tasks (it matters more for generative tasks with long autoregressive chains). Load with `AutoModel.from_pretrained(model_name, dtype=torch.float16)` and keep every downstream tensor in the same dtype — mixing `float16` activations with a `float32` input is the same class of bug as mixing CPU and GPU tensors.
+
+::: warning
+`json.loads` and `pd.read_csv` both hand you 64-bit floats by default. Feeding a `float64` NumPy array straight into a `float32` model doesn't always error — PyTorch will sometimes silently upcast the whole computation to `float64`, which quietly doubles memory use and halves throughput with no exception to warn you. Cast at the boundary, don't discover it in a profiler.
+:::
+
+### Where this pipeline sits behind an agent's tool call
+
+None of this runs for its own sake — in an agentic system, the whole Pandas → NumPy → model → Scikit-Learn chain from the diagram above typically executes inside a single tool call the agent makes, and the agent only ever sees the structured result at the end, not the tensors in between.
+
+```mermaid
+sequenceDiagram
+    participant Agent as LLM Agent
+    participant Tool as Tool boundary (e.g. an MCP server)
+    participant Pipe as ML pipeline (Pandas/NumPy, model, Scikit-Learn)
+
+    Agent->>Tool: tool call, e.g. find_similar_tickets(text)
+    Tool->>Pipe: clean input, batch, run inference
+    Pipe->>Pipe: embed, cluster or classify, rank
+    Pipe-->>Tool: structured result (ids, scores, labels)
+    Tool-->>Agent: JSON result appended to context
+    Agent->>Agent: reasons over the result,<br/>not the underlying tensors
+```
+
+This is why the pipeline's output shape matters as much as its accuracy: an agent can only act on what the tool returns, so post-processing (Scikit-Learn's job in this chain) should hand back small, structured, LLM-readable results — a ranked list with scores, a cluster label, a predicted category — rather than raw embeddings or logits the model has no use for.
 
 ## Sources & further reading
 
-- [PyTorch documentation](https://pytorch.org/docs/stable/index.html) — official API reference for tensors, `torch.no_grad`, and model loading.
-- [PyTorch: Learn the Basics — Tensors tutorial](https://pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html) — official walkthrough of tensor creation and operations.
+- [PyTorch documentation](https://docs.pytorch.org/docs/stable/index.html) — official API reference for tensors, `torch.no_grad`, and model loading.
+- [PyTorch: Learn the Basics — Tensors tutorial](https://docs.pytorch.org/tutorials/beginner/basics/tensorqs_tutorial.html) — official walkthrough of tensor creation and operations.
 - [Loading models — Hugging Face Transformers docs](https://huggingface.co/docs/transformers/en/models) — the standard way most engineers load pretrained PyTorch models today.
 - [TensorFlow: Save and load models](https://www.tensorflow.org/tutorials/keras/save_and_load) — official tutorial covering `SavedModel`, `.keras`, and inference-only loading.
 - [tf.keras.models.load_model API reference](https://www.tensorflow.org/api_docs/python/tf/keras/models/load_model) — parameter-level detail on `compile=False` and custom objects.

@@ -61,7 +61,11 @@ flowchart LR
     S2 --> R2[(Postgres)]
 ```
 
-Underneath, every exchange is **JSON-RPC 2.0**: requests, responses, and notifications, exchanged over one of the transports described below. A connection begins with an `initialize` handshake where client and server negotiate a protocol version and declare which capabilities (tools, resources, prompts, sampling, roots) they each support.
+Underneath, every exchange is **JSON-RPC 2.0**: requests and responses (servers never initiate a request; only clients do), exchanged over one of the transports described below.
+
+::: warning
+As of the **2026-07-28** spec revision, MCP is **stateless by default**. Earlier revisions (through 2025-11-25) opened every connection with an `initialize`/`notifications/initialized` handshake that pinned a session to one server process. That handshake is gone: every request now carries its own protocol version and capabilities inline (in `_meta` fields), so any request can land on any server instance behind a plain load balancer with no session state to pin it to. If you've used MCP before mid-2026, drop the mental model of a stateful connection — a server that needs to remember something across calls now mints its own explicit handle and passes it back as an ordinary tool argument, the same way a REST API would use a resource ID.
+:::
 
 ## Building a simple MCP server
 
@@ -103,7 +107,9 @@ if __name__ == "__main__":
     mcp.run(transport="stdio")   # local process, talks over stdin/stdout
 ```
 
-Never call `print()` in a stdio-based server — it writes to stdout, which is reserved exclusively for JSON-RPC messages, and any stray text corrupts the stream and breaks the connection. Use the standard `logging` module (which defaults to stderr) instead.
+::: danger
+Never call `print()` in a stdio-based server. It writes to stdout, which is reserved exclusively for JSON-RPC messages — any stray text corrupts the stream and breaks the connection. Use the standard `logging` module (which defaults to stderr) instead.
+:::
 
 ### TypeScript (official SDK)
 
@@ -173,7 +179,11 @@ MCP is transport-agnostic at the message level (always JSON-RPC 2.0), but the sp
 
 **stdio** — the client launches the server as a local child process and exchanges newline-delimited JSON-RPC messages over its stdin/stdout. Simple, zero network configuration, and the natural choice for local tools (filesystem access, local databases, developer CLIs). This is what both code samples above use.
 
-**Streamable HTTP** — the modern standard for remote servers, replacing the older HTTP+SSE transport. The server exposes a single HTTP endpoint that accepts both POST (client-to-server messages) and GET (to optionally open a server-to-client event stream); responses can come back as a single JSON object or as a Server-Sent Events stream for long-running or multi-step calls. This is what you use when a server needs to be shared across multiple users or run centrally rather than spawned per-client.
+**Streamable HTTP** — the modern standard for remote servers; the older HTTP+SSE transport it replaced is now formally deprecated and slated for eventual removal. The server exposes a single HTTP endpoint that accepts POST for every client-to-server message; the server replies with either a single JSON object or a Server-Sent Events stream scoped to that one request. This is what you use when a server needs to be shared across multiple users or run centrally rather than spawned per-client.
+
+::: tip
+As of the 2026-07-28 revision, Streamable HTTP dropped the standalone GET stream and protocol-level sessions (`Mcp-Session-Id`) entirely — a client that wants standing server-initiated notifications now opens one explicitly with a `subscriptions/listen` request instead of an always-open GET. The practical upshot: a Streamable HTTP server has no per-connection state to keep straight, so it drops in behind an ordinary round-robin load balancer with no sticky routing required.
+:::
 
 ```mermaid
 sequenceDiagram
@@ -196,15 +206,18 @@ sequenceDiagram
 
 Choose stdio for local, single-user, developer-machine tools; choose Streamable HTTP for anything deployed as a shared service that multiple clients or users connect to remotely.
 
-## Advanced: sampling, roots, and elicitation
+## Advanced: multi-round-trip requests, and two features on their way out
 
-Beyond tools/resources/prompts, the newer parts of the spec (2025-11-25 and later) let a **server** ask things of the **client**, inverting the usual direction:
+Beyond tools/resources/prompts, the spec has always let a **server** ask something of the **client** mid-call — request an LLM completion, ask which filesystem path to use, or elicit a missing piece of information from the user. *How* that happens changed substantially in the 2026-07-28 revision, which is worth knowing alongside which of these features it's steering people away from.
 
-- **Sampling** lets a server request an LLM completion *through the client's model*, without holding its own API key — useful for a server that needs a small amount of reasoning as part of fulfilling a tool call.
-- **Roots** let a client tell a server which filesystem paths or URIs it's allowed to operate within, scoping the server's effective permissions to what the host has granted.
-- **Elicitation** lets a server pause mid-operation and ask the user a structured question (e.g., "which of these three matching records did you mean?") via the client's UI, rather than guessing or failing.
+- **Elicitation** still lets a server pause mid-operation and ask the user a structured question (e.g., "which of these three matching records did you mean?") rather than guessing or failing. The mechanics changed: a server no longer pushes a separate request over an open connection — it returns an `InputRequiredResult` from the original call, and the client retries that same call with the answer attached. The spec calls this pattern **Multi Round-Trip Requests (MRTR)**, and it's a direct consequence of the statelessness change above: a stateless transport can't leave a request half-open waiting on a UI prompt, so "ask a question mid-call" became "return, then retry with the answer."
+- **Sampling** (a server requesting an LLM completion through the client's model, without holding its own API key) and **Roots** (a client scoping which filesystem paths or URIs a server may operate within) are both **deprecated** as of 2026-07-28.
 
-These matter for agentic engineers because they move logic like disambiguation and constrained reasoning out of the server and back through the host's own approval and model layer, which keeps the security and consent model consistent no matter which server you're talking to.
+::: warning
+Don't design a new MCP server around Sampling or Roots. Both are deprecated in the 2026-07-28 spec — still functional during the deprecation window, but the spec's own guidance is to migrate away: integrate directly with an LLM provider's API instead of Sampling, and pass paths as ordinary tool parameters, resource URIs, or server configuration instead of Roots. Logging is on the same track — log to stderr on stdio, or use OpenTelemetry, instead of the protocol's logging capability.
+:::
+
+What matters for agentic engineers isn't the specific mechanism so much as the underlying principle: whichever of these you reach for, it moves disambiguation and constrained reasoning out of the server and back through the host's own approval and model layer, keeping the security and consent model consistent no matter which server you're talking to.
 
 ## Security considerations
 
@@ -213,7 +226,7 @@ Exposing tools through MCP means an LLM can trigger real side effects (file writ
 - **Tool poisoning** — a malicious or compromised server embeds hidden instructions inside a tool's *description* (not its output). Because the model reads that description as part of its context, a poisoned description can manipulate the model into taking unintended actions, with no visible sign in the conversation. Treat every tool description from a third-party server as untrusted input, and prefer servers you can audit or that come from a vetted registry.
 - **Confused-deputy / excessive scope** — a server that holds broad credentials (e.g., a database connection with write access) will let *any* successful tool call use that full scope, even if the specific task only needed read access. Scope credentials per-server to the minimum the tools actually require.
 - **Indirect prompt injection via resources** — data pulled in through a resource (a scraped webpage, a document, an email) can contain text aimed at the model, not the user. Never let a tool's output alone authorize a subsequent irreversible action without a human-in-the-loop check.
-- **Session hijacking and DNS rebinding (Streamable HTTP)** — the spec requires servers to validate the `Origin` header on incoming HTTP connections and recommends binding local servers to `127.0.0.1` rather than `0.0.0.0`, specifically to stop malicious websites from talking to a local MCP server through the victim's browser.
+- **DNS rebinding and state handle hijacking (Streamable HTTP)** — the spec still requires servers to validate the `Origin` header on incoming HTTP connections and recommends binding local servers to `127.0.0.1` rather than `0.0.0.0`, to stop malicious websites from talking to a local MCP server through the victim's browser. Separately, now that protocol-level sessions are gone (see the statelessness note above), a server that needs to remember something across calls mints its own handle and gets it back as an ordinary tool argument — treat possession of that handle as no more trustworthy than a guessable URL parameter, and verify the caller actually owns it rather than trusting whoever presents it.
 - **Over-eager auto-approval** — hosts let users approve tool calls once and auto-approve future calls to the same tool. Keep destructive or irreversible tools (delete, purchase, send) out of that fast path even after a user has trusted the server for read-only actions.
 
 The general defense is layered: least-privilege credentials per server, human approval on irreversible actions, input/output validation at the tool boundary, and treating any content that flows through a server (descriptions, resource contents, tool results) as data the model reads, not instructions you or the user issued.
@@ -231,14 +244,15 @@ flowchart TD
 
 - [Model Context Protocol — official site](https://modelcontextprotocol.io/) — the canonical spec, docs, and SDK links.
 - [Build an MCP server (official quickstart)](https://modelcontextprotocol.io/docs/develop/build-server) — step-by-step Python/TypeScript/Java/Kotlin/C#/Ruby tutorials.
-- [Transports specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) — the authoritative definition of stdio and Streamable HTTP.
-- [Security best practices — Model Context Protocol](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) — the spec's own guidance on securing MCP deployments.
+- [Transports specification (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) — the authoritative, current definition of stdio and Streamable HTTP.
+- [Security best practices — Model Context Protocol](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) — the spec's own guidance on securing MCP deployments, including the state handle hijacking risk referenced above.
 - [Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp) — official docs for wiring MCP servers into Claude Code.
 - [Connect to local MCP servers — Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) — configuring `claude_desktop_config.json`.
 - [MCP Inspector (GitHub)](https://github.com/modelcontextprotocol/inspector) — the official visual/CLI testing tool for MCP servers.
 - [MCP TypeScript SDK (GitHub)](https://github.com/modelcontextprotocol/typescript-sdk) — source and examples for the official TypeScript SDK.
 - [MCP Security Notification: Tool Poisoning Attacks — Invariant Labs](https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks) — the original writeup that popularized the tool-poisoning attack class.
-- [The 2026-07-28 MCP Specification Release Candidate — MCP Blog](https://blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/) — how the spec is evolving beyond synchronous tool calls.
+- [The 2026-07-28 Specification — MCP Blog](https://blog.modelcontextprotocol.io/posts/2026-07-28/) — the official announcement of the finalized 2026-07-28 revision: stateless-by-default, MRTR, and header-based routing.
+- [Key Changes — 2026-07-28 changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog) — the authoritative, itemized diff against 2025-11-25, including the removed `initialize` handshake and the Sampling/Roots/Logging deprecations cited above.
 
 ## Hands-on project idea
 

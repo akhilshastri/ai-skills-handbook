@@ -10,6 +10,7 @@ An agentic AI system is a distributed system: a model that reasons, one or more 
 - Decide whether to split an agent system into microservices (agent, tool server, MCP server, vector store) or keep it consolidated, based on real scaling and ownership signals
 - Stand up an MCP server as a clean service boundary for tool access, and reason about its transport and security model
 - Design an event-driven pipeline where a message queue or event bus triggers agent workflows and coordinates multiple agents asynchronously
+- Design a long-running agent workflow to survive a mid-run crash without losing or duplicating work, using checkpoint-and-resume or event-log replay
 - Evaluate managed AI platforms (Amazon Bedrock AgentCore, Microsoft Foundry Agent Service, Google Gemini Enterprise Agent Platform) against self-hosting, using cost, control, and lock-in as explicit criteria
 - Choose between a managed vector database and a self-hosted one (e.g., pgvector) based on scale and operational overhead
 
@@ -46,7 +47,9 @@ Note the error descriptions are written for a model to read and act on ("do not 
 
 The MCP server deserves specific attention because it's the piece that's genuinely new to this domain. Rather than every agent implementing its own bespoke tool-calling glue for "the Jira tools" or "the internal search tools," an MCP server exposes those tools/resources/prompts once, over a standard JSON-RPC protocol, to any compliant client — an agent host connects to it the same way regardless of which model or framework it uses. This turns a tool integration from "code embedded in the agent" into "a service other agents and teams can also depend on," which is exactly the reuse argument for microservices generally. The trade-off is the same as any shared service: it needs its own versioning, uptime, and access-control story, because now multiple agents depend on it.
 
-A reasonable default for a small team is **not** to split every one of these into its own deployable from day one — start with the agent and its tools as one service, and split out the MCP server or vector store only when a second consumer actually needs it, or when one component's scaling/security needs diverge from the rest (e.g., the vector store needs GPU-backed indexing infra the agent doesn't). This mirrors the general "monolith first" guidance for microservices, applied to agent systems.
+::: tip Monolith first, applied to agent systems
+A reasonable default for a small team is **not** to split every one of these into its own deployable from day one — start with the agent and its tools as one service, and split out the MCP server or vector store only when a second consumer actually needs it, or when one component's scaling/security needs diverge from the rest (e.g., the vector store needs GPU-backed indexing infra the agent doesn't).
+:::
 
 ```mermaid
 flowchart TB
@@ -54,16 +57,16 @@ flowchart TB
         UI[User / Upstream App]
     end
 
-    subgraph Agent Tier
+    subgraph AgentTier["Agent Tier"]
         Orchestrator[Agent / Orchestrator<br/>reasoning loop]
     end
 
-    subgraph Tool Tier
+    subgraph ToolTier["Tool Tier"]
         MCP[MCP Server<br/>tools + resources + prompts]
         ToolSvc[Internal Tool Server<br/>order lookup, refunds]
     end
 
-    subgraph Data Tier
+    subgraph DataTier["Data Tier"]
         Vec[(Vector Store<br/>embeddings + metadata)]
         DB[(Operational DB)]
     end
@@ -118,16 +121,36 @@ sequenceDiagram
     Coord->>Coord: join results, decide next step
 ```
 
-A key operational detail: model calls are slow and occasionally fail, so consumers need idempotent processing (an agent might be redelivered the same event) and dead-letter queues for events that repeatedly fail agent processing — the same reliability patterns as any queue-based system, now guarding a step that costs real money and takes seconds rather than milliseconds.
+::: warning
+A key operational detail: model calls are slow and occasionally fail, so consumers need idempotent processing (an agent might be redelivered the same event) and dead-letter queues for events that repeatedly fail agent processing — the same reliability patterns as any queue-based system, now guarding a step that costs real money and takes seconds rather than milliseconds. An agent workflow that isn't idempotent and gets redelivered the same event can re-issue a refund or re-send a notification, not just redo harmless work.
+:::
+
+## Durable execution for long-running agents
+
+**Explanation.** Three things covered separately elsewhere in this handbook are really the same problem seen from different angles: the framework chapter's LangGraph checkpointer (`MemorySaver` for development; a Postgres- or SQLite-backed checkpointer for production, keyed by `thread_id`), the API-design chapter's session resources that persist state server-side across turns, and the event queues in front of agent workflows above. All three exist because an agent that runs for minutes to hours, calling a model and a handful of tools along the way, needs to survive a crash without losing — or duplicating — its work. That's *durable execution*, and it's worth naming as one architectural concern rather than three unrelated features.
+
+**The failure mode this solves.** A naive agent loop keeps its state — conversation history, which step it's on, results already computed — in one process's memory. If that process dies mid-run (a deploy, an OOM kill, a node eviction), the run is gone: retrying from scratch re-pays for every model and tool call already completed, and re-running a non-idempotent tool call (the refund, the email) risks doing it twice.
+
+**Checkpoint-and-resume** is the core pattern: persist the workflow's state — not just the latest output, but *where it is in the sequence of steps* — after every step, to storage that outlives the process. On restart, the workflow loads the last checkpoint and continues from there instead of from step zero. LangGraph's checkpointer does this at the graph level, where each node transition is a checkpoint; Anthropic's Managed Agents does it at the session level server-side; Amazon Bedrock AgentCore's Memory component does the same for AgentCore-hosted agents. The mechanism differs across all three; the pattern is identical — never let the only copy of "how far did we get" live in one process's RAM.
+
+**Event-log replay is stronger than checkpoint-on-an-interval.** The more rigorous version of this pattern — the model Temporal popularized, and one that shows up under different names in AWS Step Functions, Restate, DBOS, and Inngest — doesn't snapshot state at intervals; it durably logs every step's *result* as an event and reconstructs state by replaying that log. The distinction matters: interval checkpointing can still lose work done since the last snapshot, while event-log replay resumes from the exact last completed step, because the log is the durable record and there are no gaps between checkpoints to lose. The trade-off is a constraint on how the workflow is written: replay must be deterministic, so no `datetime.now()`, random IDs, or an unpinned "call the model and hope for the same answer" inside the control-flow logic itself — non-deterministic work belongs in the equivalent of an "activity," a call whose *result* gets logged once and reused on replay, never re-executed.
+
+**Idempotency ties directly back to the tool-call design in the API-design chapter.** A resumed or replayed run re-issues tool calls that look identical to ones already executed — same tool, same arguments, same logical step. Deriving the idempotency key from `(workflow_id, step_id)` rather than a fresh value per attempt — the same rule as the idempotency-key pattern for agentic tool calls — is what makes replay safe: a `create_ticket` call replayed after a crash returns the cached result instead of filing a second ticket.
+
+**When this is worth the complexity.** A single-turn chat completion doesn't need any of this — it either finishes or it doesn't, and a client-side retry is enough. Durable execution earns its cost once a workflow runs long enough, and does enough side-effecting work, that losing it mid-run is expensive: multi-step research agents, provisioning workflows, anything that fans out across the event-driven pattern above and needs to survive one worker in that fan-out dying without restarting the whole batch. Below that bar, plain checkpointing — LangGraph's, or a session's persisted event log — is enough; above it, a dedicated durable-execution engine like Temporal is what production teams reach for, specifically because hand-rolled retry-and-resume logic tends to get the edge cases wrong in exactly the failure conditions it exists to handle.
 
 ## Leveraging managed services and platforms vs. self-hosting
 
 **Explanation.** Every component in the diagrams above can be self-hosted (run your own vector index, write your own agent runtime, roll your own event bus) or bought as a managed service. The decision is a standard build-vs-buy trade-off, but the landscape of what's "buyable" for agents has matured quickly and it's worth knowing the current names, because they change often:
 
-- **Amazon Bedrock**: the original **Bedrock Agents** offering (launched 2023) is now called **Bedrock Agents Classic** and, as of mid-2026, is closed to new customers in favor of **Amazon Bedrock AgentCore** — a fully managed runtime for deploying agents built with *any* framework (not just Bedrock's own), with separate managed pieces for Runtime, Memory, Gateway (turns APIs/Lambdas/MCP servers into agent-callable tools at scale), Identity, and a sandboxed Code Interpreter.
-- **Google Cloud**: **Vertex AI Agent Builder** was rebranded in 2026 into the **Gemini Enterprise Agent Platform** (Vertex AI itself was folded into this name at Google Cloud Next 2026). Existing API endpoints and code kept working through the rename — the underlying Agent Engine, Agent Development Kit, and Agent Garden concepts persisted under the new umbrella name.
-- **Microsoft Azure**: **Azure AI Foundry Agent Service** — now generally referred to as **Microsoft Foundry Agent Service** — offers both "prompt agents" (fully managed, no infrastructure to run) and "hosted agents" (bring your own framework — LangGraph, OpenAI Agents SDK, Anthropic's Agent SDK, or custom code — packaged as a container and run on a managed endpoint with identity, scaling, and observability built in).
-- **Managed vector databases** (Pinecone, or Weaviate Cloud) trade an operational team for a per-vector bill; **pgvector** (a Postgres extension) trades a small amount of ops work for keeping vector data next to the rest of your relational data with no new service to authenticate against. Below roughly 10M vectors, pgvector is often both cheaper and simpler because there's no extra network hop or new service to run; above tens of millions of vectors with high query volume, purpose-built managed stores pull ahead on distributed scaling.
+- **Amazon Bedrock**: the original **Bedrock Agents** offering (launched November 2023) is now called **Bedrock Agents Classic**, and as of **July 30, 2026** it's closed to new customers (accounts with no prior Bedrock Agents usage get an `AccessDeniedException` on `CreateAgent`) and its model catalog is frozen — new models released after that date land only in **Amazon Bedrock AgentCore**, the recommended successor. AgentCore is a fully managed runtime for deploying agents built with *any* framework (not just Bedrock's own), with separate managed pieces for Runtime, Memory, Gateway (turns APIs/Lambdas/MCP servers into agent-callable tools at scale), Identity, and a sandboxed Code Interpreter. For teams migrating off Classic, AgentCore offers two paths: the **AgentCore harness**, a config-based starting point where you declare the agent's model, tools, and instructions and AgentCore owns the orchestration loop (the closer analog to Classic's managed experience), or **code-defined agents**, deployed directly on AgentCore runtime for workloads needing custom orchestration, multi-agent supervision, or a framework the harness doesn't yet cover.
+- **Google Cloud**: announced at Google Cloud Next '26 on April 23, 2026, **Vertex AI was reorganized into the Gemini Enterprise Agent Platform** — Google's own framing is that "all Vertex AI services and roadmap evolutions will be delivered exclusively through the Agent Platform, rather than as a standalone service" going forward. Existing API endpoints and code kept working through the rename — the underlying Agent Engine and Agent Development Kit concepts persisted under the new umbrella name.
+- **Microsoft Azure**: **Azure AI Foundry Agent Service** — now generally referred to as **Microsoft Foundry Agent Service** — offers both "prompt agents" (fully managed, no infrastructure to run) and "hosted agents" (bring your own framework — LangGraph, OpenAI Agents SDK, Anthropic's Agent SDK, or custom code — packaged as a container and run on a managed endpoint with identity, scaling, and observability built in). Both agent types call the same **Responses API** on the Foundry project endpoint for model inference and tool orchestration, so switching from a prompt agent to a hosted agent (or calling Foundry models from code that lives outside Foundry entirely) doesn't mean learning a second interface.
+- **Managed vector databases** (Pinecone, or Weaviate Cloud) trade an operational team for a per-vector bill; **pgvector** (a Postgres extension) trades a small amount of ops work for keeping vector data next to the rest of your relational data with no new service to authenticate against. Below roughly 10M vectors, pgvector is often both cheaper and simpler because there's no extra network hop or new service to run; above tens of millions of vectors with high query volume, purpose-built managed stores pull ahead on distributed scaling. This is a threshold to revisit as the system grows, not a one-time decision: a common path is starting on pgvector because the operational data already lives in Postgres and the vector volume is modest, then migrating the vector workload out to a managed store once query volume or index-rebuild time starts competing with the rest of the database for resources — the two don't have to be decided, or migrated, together.
+
+::: tip
+If your account already has Bedrock Agents Classic usage in its history, the July 2026 change doesn't affect you — existing agents, APIs, and IaC templates keep working indefinitely in maintenance mode. The cutoff only blocks *new* agent creation on accounts with no prior usage, which is the case you'd hit standing up a fresh account or a new team.
+:::
 
 The general decision framework: managed platforms remove undifferentiated heavy lifting — scaling the agent runtime, patching the vector index, building your own MCP gateway — at the cost of a per-call/per-vector bill and some vendor lock-in to that platform's abstractions (its idea of "agent," "memory," "tool"). Self-hosting buys full control over cost structure at scale, portability across model providers, and the ability to run inside your own network boundary for compliance — at the cost of owning the operational burden yourself. Teams commonly land on a hybrid: a self-hosted or framework-native agent runtime (so the reasoning loop and tool logic stay portable across model providers) paired with a managed vector store and managed model inference, since those are the components with the least differentiating value to build yourself.
 
@@ -148,11 +171,16 @@ flowchart LR
 - [Anthropic: Introducing the Model Context Protocol](https://www.anthropic.com/news/model-context-protocol) — the original announcement and motivation for MCP as a standard tool-integration layer
 - [Martin Fowler: Microservices](https://martinfowler.com/articles/microservices.html) — the foundational description of microservice boundaries and trade-offs this chapter applies to agent systems
 - [Amazon Bedrock AgentCore documentation](https://docs.aws.amazon.com/bedrock-agentcore/) — the current AWS managed agent runtime (Runtime, Memory, Gateway, Identity, Code Interpreter)
+- [Amazon Bedrock Agents Classic maintenance mode](https://docs.aws.amazon.com/bedrock/latest/userguide/agents-classic-maintenance-mode.html) — the official notice and FAQ for the July 30, 2026 closure to new customers, the frozen model catalog, and the AgentCore harness migration path
 - [AWS Prescriptive Guidance: Amazon Bedrock Agents](https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-frameworks/bedrock-agents.html) — architectural guidance on Bedrock's agent offerings
 - [AWS Prescriptive Guidance: Event-driven architecture — the backbone of serverless AI](https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-serverless/event-driven-architecture.html) — EventBridge/SQS patterns applied specifically to agentic workloads
-- [Microsoft Foundry Agent Service — overview](https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview) — prompt agents vs. hosted agents, tool catalog, and MCP server support
-- [Google Cloud: Gemini Enterprise Agent Platform overview](https://docs.cloud.google.com/gemini-enterprise-agent-platform/overview) — the 2026 rebrand of Vertex AI Agent Builder, including Agent Engine and Agent Development Kit
-- [Google Cloud: Vertex AI Agent Builder documentation](https://docs.cloud.google.com/agent-builder) — the underlying developer docs (Agent Engine, ADK, Agent Garden, RAG Engine) referenced by the platform above
+- [Microsoft Foundry Agent Service — overview](https://learn.microsoft.com/en-us/azure/foundry/agents/overview) — prompt agents vs. hosted agents, the shared Responses API entry point, tool catalog, and MCP server support
+- [Google Cloud: Gemini Enterprise Agent Platform overview](https://docs.cloud.google.com/gemini-enterprise-agent-platform/overview) — the 2026 successor to Vertex AI Agent Builder, including Agent Engine and Agent Development Kit
+- [Google Cloud: Vertex AI Agent Builder documentation](https://docs.cloud.google.com/agent-builder) — the underlying developer docs (Agent Engine, ADK) referenced by the platform above; the page itself now points to the Gemini Enterprise Agent Platform docs as current
+- [Google Cloud: Introducing Gemini Enterprise Agent Platform](https://cloud.google.com/blog/products/ai-machine-learning/introducing-gemini-enterprise-agent-platform) — the Google Cloud Next '26 announcement of the Vertex AI reorganization, with the "delivered exclusively through the Agent Platform" framing quoted above
+- [Temporal: Building AI agents that overcome the complexity cliff](https://temporal.io/blog/building-ai-agents-that-overcome-the-complexity-cliff) — durable execution applied specifically to agent workflows: event-history replay, resuming mid-run, and replay-powered experimentation
+- [Temporal docs: Understanding Temporal](https://docs.temporal.io/evaluate/understanding-temporal) — the core durable-execution model (Workflows, Activities, Event History, replay-based recovery) that the durable-execution section above is built on
+- [LangChain docs: LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence) — checkpointers (`MemorySaver` vs. Postgres/SQLite), `thread_id`, and how a graph resumes after an interruption — the mechanism referenced from `docs/02`
 
 ## Hands-on project idea
 

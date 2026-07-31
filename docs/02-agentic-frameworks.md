@@ -65,7 +65,7 @@ def get_weather(city: str) -> str:
     """Look up the current weather for a city."""
     return f"It's 72F and sunny in {city}."
 
-model = init_chat_model("claude-sonnet-4-5", temperature=0)
+model = init_chat_model("claude-sonnet-5", temperature=0)
 tools = [get_weather]
 model_with_tools = model.bind_tools(tools)
 
@@ -121,7 +121,7 @@ def search_docs(query: str) -> str:
     return f"Top result for '{query}': ..."
 
 agent = create_agent(
-    model=init_chat_model("claude-sonnet-4-5"),
+    model=init_chat_model("claude-sonnet-5"),
     tools=[search_docs],
     system_prompt="You are a helpful internal docs assistant.",
 )
@@ -206,6 +206,10 @@ Switching `process=Process.sequential` to `Process.hierarchical` inserts a manag
 
 CrewAI's strength is how quickly a role-based mental model gets a working multi-agent prototype running — you describe a team the way you'd describe it to a new hire, not as a state machine. The trade-off is less fine-grained control over exact execution order and retries compared to LangGraph; CrewAI's Flows exist specifically to claw that control back for production use cases.
 
+::: tip
+Prototype with a plain `Crew` first — it's the fastest way to validate that a role-based decomposition even makes sense for your task. Reach for `Flows` only once you need deterministic ordering, explicit state, or to call a crew as a single step inside a larger pipeline; don't reach for the heavier abstraction before you need it.
+:::
+
 ---
 
 ## 5. AutoGen — conversational multi-agent systems, and its 2026 successor
@@ -214,7 +218,11 @@ CrewAI's strength is how quickly a role-based mental model gets a working multi-
 
 AutoGen, from Microsoft Research, pioneered modeling multi-agent collaboration as a **literal conversation**: agents are "conversable" objects that send and receive messages, and a `GroupChat` manages turn-taking among several agents (e.g., a coder agent, a code-executor agent, and a critic agent, talking to each other until a task is solved). AutoGen v0.4 rewrote this on an asynchronous, event-driven core (three layers: `core`, `AgentChat`, and `extensions`) for better scalability than the original v0.2 API.
 
-**Important 2025–2026 development:** Microsoft has since merged AutoGen and Semantic Kernel into a single, unified **Microsoft Agent Framework**, which reached 1.0 (production-ready, stable APIs) in April 2026. As part of that consolidation, both AutoGen and Semantic Kernel were placed into **maintenance mode** — they still receive bug and security fixes, but new capabilities land only in Agent Framework. If you're starting a new production project on Microsoft's stack today, evaluate Microsoft Agent Framework first; AutoGen remains valuable to know because its conversational-agent concepts (and a large body of existing code and tutorials) carried over directly into the new framework.
+**Important 2025–2026 development:** Microsoft has since merged AutoGen and Semantic Kernel into a single, unified **Microsoft Agent Framework**, which reached 1.0 (production-ready, stable APIs, long-term support) on **April 3, 2026**. As part of that consolidation, both AutoGen and Semantic Kernel were placed into **maintenance mode** — the AutoGen repo's own README now states it plainly: "AutoGen is now in maintenance mode. It will not receive new features or enhancements and is community managed going forward," directing new users to Agent Framework. If you're starting a new production project on Microsoft's stack today, evaluate Microsoft Agent Framework first; AutoGen remains valuable to know because its conversational-agent concepts (and a large body of existing code and tutorials) carried over directly into the new framework.
+
+::: warning
+Don't start a new production build on AutoGen or Semantic Kernel in 2026 — both are in maintenance mode (bug/security fixes only, no new features). Microsoft Agent Framework is the direct successor, built by the same teams, and is where new capabilities land.
+:::
 
 ### 5.2 A basic AgentChat example
 
@@ -342,10 +350,12 @@ A reasonable default for a new production project in 2026: prototype the agent's
 - [CrewAI Agents concept docs](https://docs.crewai.com/en/concepts/agents) — details on the `Agent` class, roles, goals, and backstories used in section 4.2.
 - [AutoGen v0.4: Reimagining the foundation of agentic AI — Microsoft Research](https://www.microsoft.com/en-us/research/blog/autogen-v0-4-reimagining-the-foundation-of-agentic-ai-for-scale-extensibility-and-robustness/) — announcement and architecture overview of the async, event-driven v0.4 core.
 - [AutoGen Migration Guide (v0.2 → v0.4)](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/migration-guide.html) — official migration guide with `AssistantAgent`/`on_messages` code used in section 5.2.
-- [Microsoft Agent Framework Overview — Microsoft Learn](https://learn.microsoft.com/en-us/agent-framework/overview/) — the unified successor to AutoGen and Semantic Kernel, 1.0 as of April 2026.
-- [Agent Development Kit (ADK) docs](https://google.github.io/adk-docs/) — official ADK documentation home.
-- [ADK Python quickstart](https://google.github.io/adk-docs/get-started/python/) — install instructions and the `LlmAgent`/`Agent` example used in section 6.2.
-- [n8n Docs: Build an AI workflow tutorial](https://docs.n8n.io/advanced-ai/intro-tutorial/) — official step-by-step tutorial for wiring up an AI Agent node workflow.
+- [AutoGen (GitHub)](https://github.com/microsoft/autogen) — the source repo's README is the most direct confirmation of AutoGen's current maintenance-mode status, referenced in section 5.1.
+- [Microsoft Agent Framework Overview — Microsoft Learn](https://learn.microsoft.com/en-us/agent-framework/overview/) — the unified successor to AutoGen and Semantic Kernel.
+- [Microsoft Agent Framework Version 1.0 — Microsoft Agent Framework blog](https://devblogs.microsoft.com/agent-framework/microsoft-agent-framework-version-1-0/) — the official 1.0/GA announcement, confirming the April 3, 2026 release date cited in section 5.1.
+- [Agent Development Kit (ADK) docs](https://adk.dev/) — official ADK documentation home (moved from `google.github.io/adk-docs`).
+- [ADK Python quickstart](https://adk.dev/get-started/python/) — install instructions and the `LlmAgent`/`Agent` example used in section 6.2.
+- [n8n Docs: Integrate AI into your workflows](https://docs.n8n.io/build/integrate-ai/) — official guide for wiring an AI Agent node with a chat model, tools, and memory into an n8n workflow.
 - [n8n AI Agent node reference](https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.agent) — node-level documentation for the Tools Agent configuration described in section 7.2.
 
 ## Hands-on project idea

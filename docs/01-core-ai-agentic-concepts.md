@@ -54,6 +54,10 @@ Agent "memory" is knowledge representation applied to the agent's own history ra
 
 Treat memory writes as a knowledge-representation design decision, not an afterthought: decide what gets summarized vs. stored verbatim, and give the agent an explicit tool to write/update memory rather than relying on implicit context accumulation, which degrades as context windows fill up.
 
+::: tip
+Give the agent an explicit `write_memory` / `update_memory` tool call, not an implicit "everything stays in context forever" policy. Implicit accumulation is what causes an agent to still be reasoning about a stale fact from 50 turns ago.
+:::
+
 ```mermaid
 flowchart LR
     Q[Incoming query] --> NER[Entity/intent extraction]
@@ -80,7 +84,7 @@ Before LLMs, "planning" meant search over a formally defined state space. **STRI
 
 A planner (e.g., Fast Downward, an A*-based or heuristic search planner) then searches for a sequence of actions from the initial state to a state satisfying the goal. This is exhaustively correct but requires the entire domain to be modeled formally in advance — it doesn't understand natural language and can't handle a domain you forgot to specify.
 
-```pddl
+```lisp
 ; Simplified PDDL action definition: an agent can only "ship-order"
 ; if the order is packed and payment has cleared.
 (:action ship-order
@@ -144,7 +148,7 @@ Most real agentic tasks are better modeled as a **Partially Observable MDP (POMD
 
 ```mermaid
 flowchart LR
-    subgraph POMDP loop
+    subgraph POMDPLoop["POMDP loop"]
     S[True state<br/>unknown to agent] -->|generates| O[Observation<br/>tool output, doc, API response]
     O --> B[Belief update<br/>probability over possible states]
     B --> A[Action selection<br/>given belief, not truth]
@@ -159,6 +163,10 @@ Practically: this is *why* you should design agents to express uncertainty ("I f
 **Expected utility theory** says a rational agent should choose the action that maximizes `Σ P(outcome) × U(outcome)` — not the action with the best-case outcome, and not the action that's merely "most likely to work" if the failure cost is catastrophic. This is why an agent authorized to send an email should weigh a low-probability-but-catastrophic outcome (sending confidential data to the wrong person) more heavily than a merely-annoying one (a typo), even if the typo is more likely.
 
 The practical failure mode to know: LLMs are notoriously **poorly calibrated** — a model's stated confidence ("I'm 95% sure") often doesn't track its actual accuracy. This is why production agent systems layer external calibration signals on top of the model's own claims: retrieval-grounding (does the answer cite a real source?), self-consistency sampling, or a second model acting as a judge/critic.
+
+::: warning
+Never let an agent gate an irreversible action purely on its own stated confidence. A model claiming "95% sure" carries no statistical guarantee — treat it as a hint at best, and require an external signal (a citation, a second model's check, a human) before anything with real-world consequences fires.
+:::
 
 ### 3.4 Exploration vs. exploitation
 
@@ -200,6 +208,10 @@ Two design questions dominate multi-agent reliability:
 
 1. **What do agents share — full message history, or a structured summary?** Passing full history (as AutoGen's GroupChat does by default) is simple but burns tokens fast and lets irrelevant tangents pollute every agent's context. Passing a structured, curated state object (as LangGraph's `StateGraph` encourages) is more work to design but scales better and is easier to debug because you can inspect exactly what each agent received.
 2. **How do you stop a failure in one agent from cascading?** Give every agent a bounded number of retries/turns, an explicit "I cannot complete this" exit path, and — for anything with side effects (sending money, deleting data, sending external messages) — a human-in-the-loop checkpoint before the action executes. This mirrors classical distributed-systems practice (circuit breakers, timeouts) applied to a system where the "unreliable node" is a probabilistic language model rather than a flaky network call.
+
+::: warning
+Multi-agent failure compounds fast: two agents that each fail independently 10% of the time fail the overall task closer to 19% of the time, and a supervisor that blindly trusts sub-agent output propagates that failure downstream instead of catching it. Bound retries/turns per agent and keep a human-in-the-loop gate on anything irreversible.
+:::
 
 ### 4.4 Emergent behavior and evaluation
 

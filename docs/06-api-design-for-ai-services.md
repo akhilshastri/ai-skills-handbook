@@ -41,6 +41,16 @@ Practical consequences:
 
 The near-universal default for token streaming is SSE, not WebSockets — it's simpler to implement, works over plain HTTP/1.1 or HTTP/2, survives most proxies and CDNs without special configuration, and gives you free browser-native reconnection semantics (`EventSource`) that a raw WebSocket doesn't. Every major provider (Anthropic, OpenAI, Google) streams tokens over SSE for exactly this reason. Reach for WebSockets only when you need the client to send data back *while* the server is mid-stream — most chat and agent UIs don't actually need that, they need "stream out, then take the next input," which SSE handles fine.
 
+### Why SSE behaves the way it does: wire-level HTTP
+
+Three HTTP mechanics explain why SSE is trivial to add and easy to trip over in production.
+
+**Connection limits.** Under HTTP/1.1, browsers cap concurrent connections per origin at around 6 — a limit that's been the de facto standard across Chrome, Firefox, and Safari for over a decade, because each connection does its own slow-start and head-of-line blocking. Every open SSE stream to `api.example.com` holds one of those 6 slots for as long as it stays open. A page with two chat panes open, each holding a stream, plus a handful of ordinary background requests, can hit that ceiling and start silently queuing unrelated API calls behind the open streams. HTTP/2 removes the problem at the root: it multiplexes many concurrent logical streams over a single TCP connection, so one open SSE stream and the rest of the page's traffic share that one connection instead of competing for a pool of 6. This is a real, practical reason to terminate SSE behind an HTTP/2-capable server or CDN rather than plain HTTP/1.1.
+
+**Chunked transfer encoding.** An SSE response never declares a `Content-Length` — the server doesn't know how many tokens the model will generate before it finishes. Under HTTP/1.1 this requires `Transfer-Encoding: chunked`: the body is sent as a series of length-prefixed chunks, ending with a zero-length chunk, so the client can tell "still generating" apart from "connection died mid-response." HTTP/2 doesn't use the `Transfer-Encoding` header at all — the spec disallows it — because open-ended response bodies are native to how HTTP/2 frames data; there's nothing extra to configure. If you see chunked-encoding errors on an SSE endpoint, the usual cause is an intermediary (an older proxy, a WAF) still speaking strict HTTP/1.1 semantics in front of an HTTP/2-capable origin.
+
+**Backpressure.** An LLM can generate tokens faster than a slow client — a flaky mobile connection, a throttled browser tab — can consume them. TCP's own flow control stalls the server's writes once the client's receive buffer fills, and HTTP/2 layers an explicit per-stream flow-control window on top of that, so backpressure to your proxy is handled automatically at the transport level. What *is* your responsibility: don't buffer the full model response in application memory before writing it out (that defeats the point of streaming and makes your process's memory scale with your slowest client), and set a write timeout so one stalled client can't hold a worker or connection open indefinitely.
+
 ### Implementing SSE token streaming
 
 The wire format is a stream of `event: <type>` / `data: <json>` pairs. A minimal token-streaming proxy in front of an LLM call looks like this:
@@ -73,9 +83,12 @@ async def chat_stream(body: dict):
 Design details that matter in production, not just the demo:
 
 - **Send periodic keepalive comments** (a line starting with `:`) every 15–30 seconds on idle streams so intermediate proxies and load balancers don't time out the connection.
-- **Disable upstream buffering explicitly.** Nginx and some CDNs buffer proxied responses by default, which defeats streaming entirely — tokens arrive all at once when the model finishes, not incrementally. Set `X-Accel-Buffering: no` (Nginx) or the CDN's equivalent.
 - **Define an explicit event schema**, not just raw text chunks: at minimum `token` (incremental content), `tool_call` (the model wants to call a tool), `error`, and `done`. This mirrors what Anthropic's and OpenAI's own streaming APIs do (`content_block_delta`, `message_stop`, etc.) — don't invent a shape the underlying provider doesn't already give you a reason to.
 - **Support resume/reconnect.** A dropped connection mid-generation shouldn't force the whole request to restart from token zero — track a cursor or event ID so the client can reconnect and continue from where it left off, the way Anthropic's own agent session streams support consolidating history after a reconnect.
+
+::: warning Disable upstream buffering explicitly
+Nginx and some CDNs buffer proxied responses by default, which defeats streaming entirely — tokens arrive all at once when the model finishes, not incrementally. Set `X-Accel-Buffering: no` (Nginx) or the CDN's equivalent, or the "real-time" chat UI you built will silently render like a slow blocking call.
+:::
 
 ```mermaid
 sequenceDiagram
@@ -104,7 +117,7 @@ Every underlying model API is stateless at the wire level (you resend history ea
 
 **Stateless-call design** — the client owns and resends the full conversation on every request (`POST /v1/chat` with the full `messages` array each time). Simple, cacheable, horizontally trivial to scale, and matches how Anthropic's Messages API and OpenAI's Chat Completions API work natively. The downside: every request re-sends and re-bills (partially mitigated by prompt caching) the entire history, and the client is responsible for context-window management, truncation, and compaction.
 
-**Session/conversation-resource design** — a session is a first-class resource with its own ID and lifecycle (`POST /v1/sessions` → `POST /v1/sessions/{id}/events` → `GET /v1/sessions/{id}/events/stream`). The server owns history, tool execution state, and often a persistent sandbox or filesystem. This is the shape OpenAI's newer Responses API uses (`previous_response_id` chains responses server-side instead of resending history) and the shape Anthropic's Managed Agents API uses for long-running, tool-heavy agent work — sessions transition through a status lifecycle (`running` → `idle` → `terminated`), accept new events at any time, and can be interrupted or steered mid-run.
+**Session/conversation-resource design** — a session is a first-class resource with its own ID and lifecycle (`POST /v1/sessions` → `POST /v1/sessions/{id}/events` → `GET /v1/sessions/{id}/events/stream`). The server owns history, tool execution state, and often a persistent sandbox or filesystem. Three real APIs now use this shape, each a variant on the same idea: OpenAI's Responses API chains responses server-side via `previous_response_id`; Google's Interactions API (GA since mid-2026) does the same via `previous_interaction_id`; and Anthropic's Managed Agents API goes further into full session ownership for long-running, tool-heavy agent work — sessions transition through a status lifecycle (`running` → `idle` → `terminated`, with a `rescheduled` state while a transient error is retried automatically), accept new events at any time, and can be interrupted or steered mid-run.
 
 ```mermaid
 flowchart TD
@@ -175,7 +188,10 @@ def execute_tool_call(tool_name: str, tool_input: dict, idempotency_key: str) ->
 
 Design points specific to agent tool calls:
 
-- **Derive the key from the operation's meaning, not a fresh random value per attempt.** If the agent's tool-call framework or your own layer generates a *new* UUID on every retry, idempotency is defeated by construction — the key must be stable across retries of the *same* logical action (e.g. a hash of `{tool_name, normalized_input, conversation_turn_id}`), generated once when the action is first proposed.
+::: warning Derive the key from the operation's meaning, not a fresh random value per attempt
+If the agent's tool-call framework or your own layer generates a *new* UUID on every retry, idempotency is defeated by construction — every "retry" looks like a first attempt to the idempotency store. The key must be stable across retries of the *same* logical action (e.g. a hash of `{tool_name, normalized_input, conversation_turn_id}`), generated once when the action is first proposed, not once per HTTP call.
+:::
+
 - **Make idempotency a framework guarantee, not a per-tool opt-in.** If every tool author has to remember to implement it, some won't. Enforce it at the tool-dispatch layer: every write/side-effecting tool call is wrapped with the idempotency-key check before your code, regardless of which tool it is.
 - **Model long-running tool actions as a state machine, not one atomic call.** For an operation that takes real time (provisioning a resource, running a multi-step workflow), track a checkpoint state so a retry resumes from the last completed step instead of restarting the whole operation.
 - **Cap retries with a budget, and surface partial failure explicitly.** A tool-call loop that retries indefinitely against a misbehaving downstream system is both a cost problem (see Rate limiting above) and a reliability problem — set a max-retry count per action and, on exhaustion, return a clear "this step failed, here's what already succeeded" response rather than a bare 500.
@@ -206,6 +222,7 @@ sequenceDiagram
 ## Sources & further reading
 
 - [Streaming Messages — Claude Docs](https://platform.claude.com/docs/en/build-with-claude/streaming) — SSE event types, error recovery, and streaming with tool use / thinking.
+- [Transfer-Encoding header — MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Transfer-Encoding) — chunked transfer encoding, how it enables unknown-length streaming bodies, and why HTTP/2 disallows the header entirely.
 - [Migrate to the Responses API — OpenAI API](https://developers.openai.com/api/docs/guides/migrate-to-responses) — OpenAI's stateful, server-managed conversation model (`previous_response_id`) versus stateless Chat Completions.
 - [Rate limits — OpenAI API](https://developers.openai.com/api/docs/guides/rate-limits) — RPM/TPM/RPD limit categories and how they're enforced.
 - [Claude Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview) — a production example of session-resource API design: agent config, environment, session lifecycle, and event streaming.

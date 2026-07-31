@@ -23,7 +23,7 @@ An agent's system prompt is not "be helpful and friendly" — it is closer to a 
 A production agent system prompt typically has four parts:
 
 1. **Role and scope** — what the agent is and, just as importantly, what it must refuse or hand off.
-2. **Tool-triggering guidance** — *when* to call each tool, not just what it does. Modern models (Claude Opus 4.7+, GPT-5.1, Gemini 3) follow instructions more literally than older models, so vague guidance like "use search if needed" under-triggers. Be explicit: *"Call `search_orders` whenever the user references an order by number or date — never guess order status from memory."*
+2. **Tool-triggering guidance** — *when* to call each tool, not just what it does. Modern models (Claude Opus 4.7+, GPT-5.6, Gemini 3) follow instructions more literally than older models, so vague guidance like "use search if needed" under-triggers. Be explicit: *"Call `search_orders` whenever the user references an order by number or date — never guess order status from memory."*
 3. **Output contract** — plain prose, or a structured schema (see below).
 4. **Boundaries on autonomy** — what the agent may do without confirmation vs. what needs a human in the loop.
 
@@ -108,7 +108,9 @@ response = client.messages.create(
 
 OpenAI's Structured Outputs works the same way via `strict: true` on either a `response_format: {type: "json_schema", ...}` or a strict function definition — it guarantees schema adherence, not just valid JSON (the difference from the older "JSON mode"). Gemini exposes an equivalent `responseSchema` / `responseMimeType: "application/json"` on `generateContent`, and — as of Gemini 3 — structured output can be combined with built-in tools (Google Search grounding, URL context, code execution) in the same call, which is useful for agents that must both look something up and return a precise JSON shape.
 
-**Rule of thumb:** use structured output (schema-constrained decoding) for anything a downstream system parses; use tool calling for anything that triggers a side effect. They compose — an agent can be given a tool *and* asked to summarize in a fixed JSON shape at the end.
+::: tip Rule of thumb
+Use structured output (schema-constrained decoding) for anything a downstream system parses; use tool calling for anything that triggers a side effect. They compose — an agent can be given a tool *and* asked to summarize in a fixed JSON shape at the end.
+:::
 
 ```mermaid
 sequenceDiagram
@@ -131,7 +133,7 @@ sequenceDiagram
 
 ### Context windows
 
-Every request is stateless at the transport level — even "conversational" APIs like Claude and GPT resend history on every call (OpenAI's newer Responses API is the exception; see below). The context window is the hard ceiling on how much of that history, plus retrieved documents, plus tool schemas, plus the response, can fit in one call. Current-generation flagships (Claude Opus 5, GPT-5.1, Gemini 3) all support roughly 1M-token windows, but a large window is not free capacity to waste — larger contexts increase latency, cost, and the odds the model attends to the wrong part of a long conversation ("lost in the middle").
+Every request is stateless at the transport level — even "conversational" APIs like Claude and GPT resend history on every call (OpenAI's newer Responses API is the exception; see below). The context window is the hard ceiling on how much of that history, plus retrieved documents, plus tool schemas, plus the response, can fit in one call. Current-generation flagships (Claude Opus 5, GPT-5.6, Gemini 3.1 Pro) all support roughly 1M-token windows, but a large window is not free capacity to waste — larger contexts increase latency, cost, and the odds the model attends to the wrong part of a long conversation ("lost in the middle").
 
 Practical context budget for an agent loop:
 
@@ -167,9 +169,11 @@ response = client.messages.create(
 # response.usage.cache_read_input_tokens > 0 confirms a hit
 ```
 
-Cache reads cost roughly a tenth of normal input-token price; cache writes cost a modest premium over normal price. Gemini's equivalent is context caching (explicit `cachedContent` for large shared context, plus automatic *implicit* caching enabled by default on recent models), and OpenAI automatically caches and discounts repeated prompt prefixes over a length threshold with no code changes required — you get the discount, but you don't get explicit control over the breakpoint. When you self-host with vLLM, you get the same effect for free via its automatic prefix caching (KV-cache reuse across requests sharing a prefix) — one more reason production teams reach for vLLM over a naive from-scratch server.
+Cache reads cost roughly a tenth of normal input-token price; cache writes cost a modest premium over normal price (Claude's default breakpoint has a 5-minute TTL at no extra cost, or you can pin `cache_control: {type: "ephemeral", ttl: "1h"}` for a longer-lived cache at a higher write price — useful when turns are spaced further apart than 5 minutes). Gemini's equivalent is context caching (explicit `cachedContent` for large shared context, plus automatic *implicit* caching enabled by default on recent models — note the newer Interactions API currently supports only implicit caching, not explicit `cachedContent`), and OpenAI automatically caches and discounts repeated prompt prefixes over a length threshold with no code changes required — you get the discount, but you don't get explicit control over the breakpoint. When you self-host with vLLM, you get the same effect for free via its automatic prefix caching (KV-cache reuse across requests sharing a prefix) — one more reason production teams reach for vLLM over a naive from-scratch server.
 
-Two mistakes that silently defeat caching everywhere: interpolating `datetime.now()` or a request UUID into the system prompt (moves the "volatile" content to the front), and serializing a tool list or JSON dict without stable, sorted key order (produces a different prefix every request even though the *content* is unchanged).
+::: warning Two mistakes that silently defeat caching
+Interpolating `datetime.now()` or a request UUID into the system prompt moves "volatile" content to the front of the prefix, and serializing a tool list or JSON dict without stable, sorted key order produces a different prefix every request even though the *content* is unchanged. Either one turns every request into a cache miss with no error to tell you why.
+:::
 
 ## Retrieval-augmented generation (RAG) as an agent capability
 
@@ -193,7 +197,12 @@ flowchart LR
 
 Key design decisions at each stage:
 
-- **Chunking** — split source documents into overlapping windows (roughly 200–800 tokens) small enough to embed precisely but large enough to preserve local context. Chunk boundaries that split a table or a code block mid-way are a common, silent source of bad retrieval.
+- **Chunking** — split source documents into overlapping windows (roughly 200–800 tokens) small enough to embed precisely but large enough to preserve local context.
+
+::: warning
+Chunk boundaries that split a table or a code block mid-way are a common, silent source of bad retrieval — the embedding for a half-table chunk matches almost nothing well, and the model receives an unreadable fragment even when retrieval "succeeds."
+:::
+
 - **Hybrid retrieval** — combine dense vector similarity (semantic match) with sparse lexical search like BM25 (exact keyword/entity match). Vector-only retrieval misses exact identifiers (order numbers, error codes); lexical-only misses paraphrase. Production systems in 2026 default to hybrid + a reranking pass over the merged candidate set, rather than vector search alone.
 - **Reranking** — retrieve a wider candidate set (e.g. top 50) cheaply, then use a smaller cross-encoder or a fast LLM call to rerank down to the top 3–5 that actually go into the prompt. This step reliably improves answer quality more than tuning the embedding model.
 - **Grounded generation** — instruct the model to answer *only* from supplied context and to say "I don't know" rather than fill gaps from parametric memory, and require citations (chunk IDs or source spans) so faithfulness can be checked mechanically.
@@ -226,8 +235,8 @@ All four surfaces converge on the same core idea (messages in, text/tool-calls o
 
 | | Anthropic Messages API | OpenAI API | Gemini API | Self-hosted (Ollama / vLLM) |
 |---|---|---|---|---|
-| Core endpoint | `POST /v1/messages` | `POST /v1/responses` (current) or `/v1/chat/completions` (stable, stateless) | `POST .../models/{model}:generateContent` | `POST /v1/chat/completions` (OpenAI-compatible) |
-| Statefulness | Stateless — resend full history each call | Responses API is **stateful** server-side via `previous_response_id`; Chat Completions is stateless | Stateless by default; implicit + explicit context caching reduces re-processing cost | Stateless — resend full history |
+| Core endpoint | `POST /v1/messages` | `POST /v1/responses` (current) or `/v1/chat/completions` (stable, stateless) | `POST .../models/{model}:generateContent` (stable) or the newer `POST /v1/interactions` (GA since mid-2026) | `POST /v1/chat/completions` (OpenAI-compatible) |
+| Statefulness | Stateless — resend full history each call | Responses API is **stateful** server-side via `previous_response_id`; Chat Completions is stateless | `generateContent` is stateless; the Interactions API is **stateful** server-side via `previous_interaction_id`, the same shape as OpenAI's Responses API | Stateless — resend full history |
 | Tool calling | `tools` + `tool_use` blocks | `tools` + `tool_calls`, plus hosted tools (web search, code interpreter) in Responses API | `tools` (function declarations) + built-in Search/URL-context/code-execution tools | Depends on server: vLLM supports OpenAI-style tool calling for tool-tuned models; Ollama has growing tool support |
 | Structured output | `output_config.format` (JSON Schema) | Structured Outputs (`strict: true`) | `responseSchema` / `responseMimeType` | Model- and server-dependent; often via constrained decoding (e.g. `outlines`, vLLM's guided decoding) |
 | Streaming | SSE, `stream: true` | SSE, `stream: true` | SSE via `streamGenerateContent` | SSE, OpenAI-compatible |
