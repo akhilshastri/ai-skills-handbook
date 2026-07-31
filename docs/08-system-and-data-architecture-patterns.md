@@ -4,6 +4,15 @@
 
 An agentic AI system is a distributed system: a model that reasons, one or more tool servers it calls, a store of retrieved knowledge, and — as soon as more than one agent is involved — a coordination layer between them. The architectural decisions that make or break this system are the same ones that make or break any distributed system (clear service boundaries, well-defined APIs, decoupled communication) but applied to components that are new to most engineers: tool servers exposed over the Model Context Protocol (MCP), vector stores as a first-class data tier, and orchestration that has to tolerate a slow, occasionally-wrong reasoning engine in the critical path. An Agentic AI Engineer needs to know when to split an agent system into services versus keep it a modular monolith, when an event bus beats a synchronous call for multi-agent coordination, and when to buy a managed platform (Bedrock, Foundry, Gemini Enterprise) instead of operating the pieces yourself. This chapter builds that judgment from API-first design up through managed-platform trade-offs.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Embeddings & Vector Indexes](./foundations/F04-embeddings-and-vector-indexes.md) — for the index internals behind the pgvector-vs-managed decision.
+- [Containers & Deployment](./foundations/F07-containers-and-deployment.md) — for how each service in these diagrams is actually built and run.
+- [Observability & Tracing](./foundations/F08-observability-and-tracing.md) — for tracing a request across the service boundaries drawn here.
+
 ## What you'll be able to do after this chapter
 
 - Design an API-first contract for an agent or tool service before writing its implementation

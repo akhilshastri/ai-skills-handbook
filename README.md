@@ -1,6 +1,19 @@
 # Agentic AI Engineer Handbook
 
-A how-to series for an **intermediate-to-advanced developer** ramping up on the skills behind a real "Agentic AI Engineer" job posting. Each chapter is self-contained, goes intermediate → advanced, and includes diagrams (Mermaid flowcharts/sequence diagrams) plus verified links to primary sources — no fabricated URLs.
+A how-to series for an **intermediate-to-advanced developer** ramping up on the skills behind a real "Agentic AI Engineer" job posting.
+
+Two tiers: **chapters** cover the job requirements themselves, **foundations** cover the stack those chapters assume you already have. Every chapter is self-contained, goes intermediate → advanced, includes Mermaid diagrams, and links only to sources that were fetched and confirmed live — no guessed URLs.
+
+## Reading it
+
+```bash
+bun install
+bun run docs:dev     # http://localhost:5173
+```
+
+You get offline full-text search (`Ctrl`/`Cmd`+`K`), rendered diagrams, syntax highlighting, dark mode, `?` for keyboard shortcuts, and hover definitions on technical terms. `bun run docs:build && bun run docs:preview` builds and serves the static site — note it's an SPA, so opening `dist/index.html` over `file://` will not work.
+
+The Markdown under `docs/` is the single source of truth and stays readable on its own; the site renders it, nothing is authored twice. npm/node works as a drop-in on the same `package.json` if you prefer.
 
 ## Job requirement → chapter map
 
@@ -12,10 +25,30 @@ A how-to series for an **intermediate-to-advanced developer** ramping up on the 
 | 4 | Creating, deploying, integrating MCPs into agentic systems | [04 — Model Context Protocol (MCP)](docs/04-model-context-protocol-mcp.md) |
 | 5 | Deep familiarity with LLMs (ChatGPT, Claude, Gemini, Llama) in agentic systems | [05 — LLM Application Development](docs/05-llm-application-development.md) |
 | 6 | Designing robust APIs for AI services | [06 — API Design for AI Services](docs/06-api-design-for-ai-services.md) |
-| 7 | Git, CI/CD, testing, code review, agile, resiliency, security | [07 — Software Engineering Practices for AI Systems](docs/07-software-engineering-practices-for-ai.md) |
+| 7 | Git, CI/CD, testing, code review, agile, resiliency, security | [07 — Software Engineering Practices for AI](docs/07-software-engineering-practices-for-ai.md) |
 | 8 | Application/data architecture: API-first, microservices, event-driven, managed platforms | [08 — System & Data Architecture Patterns](docs/08-system-and-data-architecture-patterns.md) |
+| — | *Not in the posting, but asked about in interviews* | [09 — State of the Market](docs/09-state-of-the-market.md) · [10 — Running Agents Safely](docs/10-running-agents-safely.md) |
+
+## Foundations — the stack the chapters assume
+
+A "React" requirement really means JavaScript, the build tooling, and the surrounding ecosystem. Same here: the chapters teach the named skills, and these teach the substrate underneath them. **Read one only when a chapter's Prerequisites block says you need it** — they're reference, not a prologue.
+
+| Doc | What it covers | Feeds |
+|---|---|---|
+| [F01 — Python for AI Engineering](docs/foundations/F01-python-for-ai-engineering.md) | Type hints, Pydantic v2, decorators, asyncio, `uv`, pytest | 02, 03, 04, 06, 07 |
+| [F02 — TypeScript for AI Services](docs/foundations/F02-typescript-for-ai-services.md) | Zod → JSON Schema, discriminated unions, async iterators | 04 |
+| [F03 — Inside the Model](docs/foundations/F03-inside-the-model.md) | Tokens, BPE, attention, the KV cache, sampling, quantization, LoRA | 01, 03, 05 |
+| [F04 — Embeddings & Vector Indexes](docs/foundations/F04-embeddings-and-vector-indexes.md) | Embedding geometry, HNSW/IVF/PQ, recall vs. latency vs. memory | 01, 05, 08 |
+| [F05 — Document Ingestion & Index Freshness](docs/foundations/F05-document-ingestion-and-index-freshness.md) | PDF/HTML/table parsing, chunk boundaries, re-indexing, deletion | 05 |
+| [F06 — Auth, Identity & Secrets](docs/foundations/F06-auth-identity-and-secrets.md) | OAuth 2.1, PKCE, MCP authorization, CIMD, JWTs, secrets | 04, 06, 10 |
+| [F07 — Containers & Deployment](docs/foundations/F07-containers-and-deployment.md) | Images, model weights, readiness vs. liveness, Kubernetes when | 07, 08, 10 |
+| [F08 — Observability & Tracing](docs/foundations/F08-observability-and-tracing.md) | OTel GenAI conventions, agent-loop spans, token/cost metrics | 07, 08 |
+
+Plus [GLOSSARY.md](docs/GLOSSARY.md) — every term defined once, and the source of the site's hover definitions.
 
 ## Suggested reading order
+
+The chapters are the spine. Foundations hang off them.
 
 ```mermaid
 flowchart TD
@@ -25,38 +58,51 @@ flowchart TD
     C --> E[05. LLM Application Development]
     D --> E
     E --> F[06. API Design for AI Services]
-    F --> G[07. SW Engineering Practices for AI]
-    G --> H[08. System & Data Architecture Patterns]
+    F --> G[07. SW Engineering Practices]
+    G --> H[08. System & Data Architecture]
+    H --> I[10. Running Agents Safely]
+    I --> J[09. State of the Market]
 ```
 
-1. **Foundations first** — [01](docs/01-core-ai-agentic-concepts.md) gives you the vocabulary (planning, uncertainty, multi-agent) that every framework in [02](docs/02-agentic-frameworks.md) is implementing under the hood.
-2. **Framework + tooling layer** — [02](docs/02-agentic-frameworks.md), [03](docs/03-ml-frameworks-and-libraries.md), and [04](docs/04-model-context-protocol-mcp.md) can be read in any order once you've done 01; they cover the concrete tools you'll actually touch day to day.
-3. **Model layer** — [05](docs/05-llm-application-development.md) ties frameworks + MCP together around the LLM itself: prompting, context, RAG, evaluation.
-4. **Productionization** — [06](docs/06-api-design-for-ai-services.md), [07](docs/07-software-engineering-practices-for-ai.md), and [08](docs/08-system-and-data-architecture-patterns.md) cover what it takes to ship and operate what you built in the earlier chapters.
+1. **Foundations first** — [01](docs/01-core-ai-agentic-concepts.md) gives you the vocabulary every framework in [02](docs/02-agentic-frameworks.md) implements underneath.
+2. **Framework + tooling layer** — [02](docs/02-agentic-frameworks.md), [03](docs/03-ml-frameworks-and-libraries.md), [04](docs/04-model-context-protocol-mcp.md) in any order once you've done 01.
+3. **Model layer** — [05](docs/05-llm-application-development.md) ties frameworks and MCP together around the LLM: prompting, context, RAG, evaluation.
+4. **Productionization** — [06](docs/06-api-design-for-ai-services.md), [07](docs/07-software-engineering-practices-for-ai.md), [08](docs/08-system-and-data-architecture-patterns.md).
+5. **Then safety, then the market** — [10](docs/10-running-agents-safely.md) needs the whole stack in your head to land. [09](docs/09-state-of-the-market.md) is best read last and re-read often.
 
 ## What's in each chapter
 
-Every chapter follows the same shape:
-
 - **Overview** — what the topic is and why it matters for this role.
+- **Prerequisites** — which foundations docs to read *only if* the topic is unfamiliar.
 - **What you'll be able to do** — a concrete skills checklist.
-- **Intermediate → Advanced sections** — explanations, code snippets, and at least one Mermaid diagram per chapter.
-- **Sources & further reading** — 6–12 verified links, official docs first.
-- **Hands-on project idea** — one mini-project to cement the chapter.
+- **Intermediate → Advanced sections** — explanations, code, and diagrams.
+- **Sources & further reading** — verified links, official docs first.
+- **Hands-on project idea** — one mini-project to cement it.
 
-## Chapter stats
+## Stats
 
-| Chapter | Diagrams | Sources |
-|---|---|---|
-| 01 — Core AI & Agentic Concepts | 4 | 8 |
-| 02 — Agentic Frameworks | 5 | 12 |
-| 03 — ML Frameworks & Libraries | 1 | 10 |
-| 04 — Model Context Protocol (MCP) | 5 | 10 |
-| 05 — LLM Application Development | 3 | 10 |
-| 06 — API Design for AI Services | 3 | 8 |
-| 07 — SW Engineering Practices for AI | 3 | 9 |
-| 08 — System & Data Architecture Patterns | 3 | 9 |
+| Chapter | Diagrams | Sources | | Foundations | Diagrams | Sources |
+|---|---|---|---|---|---|---|
+| 01 — Core AI & Agentic Concepts | 4 | 8 | | F01 — Python | 2 | 6 |
+| 02 — Agentic Frameworks | 5 | 14 | | F02 — TypeScript | 1 | 5 |
+| 03 — ML Frameworks & Libraries | 4 | 10 | | F03 — Inside the Model | 1 | 6 |
+| 04 — Model Context Protocol | 5 | 11 | | F04 — Embeddings & Vector Indexes | 2 | 6 |
+| 05 — LLM Application Development | 3 | 10 | | F05 — Document Ingestion | 1 | 6 |
+| 06 — API Design for AI Services | 3 | 9 | | F06 — Auth, Identity & Secrets | 1 | 8 |
+| 07 — SW Engineering Practices | 3 | 10 | | F07 — Containers & Deployment | 1 | 6 |
+| 08 — System & Data Architecture | 3 | 14 | | F08 — Observability & Tracing | 1 | 6 |
+| 09 — State of the Market | 2 | 17 | | | | |
+| 10 — Running Agents Safely | 3 | 12 | | | | |
+
+**18 docs · 45 diagrams · 174 verified source links · 119 glossary terms.**
+
+Chapter 09 carries more sources than the 6–12 house convention on purpose: its entire value is that every claim about a fast-moving market is individually traceable.
 
 ## Notes on currency
 
-Agentic-AI tooling moves fast. Where a chapter cites a specific product name, API, or platform (e.g. framework versions, cloud agent platforms), it was verified against live docs at time of writing rather than relying on stale training data — but re-check the linked source before relying on version-specific details, since this space changes month to month.
+Agentic-AI tooling moves month to month. Everything version-specific here was re-verified against live sources on **2026-07-31** — not carried over from a previous session or from model training data. That pass caught real drift, including a breaking MCP spec revision, a stale model lineup, and several moved or dead documentation links.
+
+Two things to re-check before relying on them:
+
+- **[09 — State of the Market](docs/09-state-of-the-market.md)** is a dated snapshot and ages in weeks, not years. It ships with its own "How to re-verify this chapter" checklist for exactly that reason.
+- **The foundations tier is deliberately product-light** — mechanisms, not vendors (HNSW rather than a vector-DB comparison, the OTel spec rather than a tool). That's what keeps it stable while the chapters churn.

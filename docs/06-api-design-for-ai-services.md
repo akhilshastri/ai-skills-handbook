@@ -4,6 +4,14 @@
 
 Designing an API that fronts an LLM or an agent is a different discipline from designing a typical CRUD API, because the thing behind the endpoint is slow, non-deterministic, expensive per call, and increasingly stateful (an agent session, not a single request/response). An Agentic AI Engineer is regularly the person deciding: should this endpoint stream tokens or return a blob? Should a multi-turn agent be a stack of stateless calls or a first-class session resource? What happens when a client retries a tool call that already ran? How do you stop one user's runaway agent loop from blowing your model bill? This chapter covers API-first design principles applied to AI/agent endpoints, the sync-vs-streaming decision and how to implement it with SSE or WebSockets, designing endpoints around sessions instead of stateless calls, versioning strategy for models and prompts, rate limiting and cost control specific to token-metered backends, and idempotency/retry design for agentic tool calls where a "retry" can mean re-running a side effect, not just re-fetching data.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for the async and generator machinery behind streaming responses.
+- [Auth, Identity & Secrets](./foundations/F06-auth-identity-and-secrets.md) — for the authentication layer these endpoints assume exists.
+
 ## What you'll be able to do after this chapter
 
 - Apply API-first design principles to endpoints backed by non-deterministic, latency-variable LLM calls

@@ -115,3 +115,59 @@
   margin: 24px 0;
   overflow-x: auto;
 }
+
+/**
+ * Glossary hover definitions
+ * Terms are wrapped at build time by .vitepress/glossary.ts, driven by
+ * docs/GLOSSARY.md. The card itself is teleported to <body> (GlossaryTooltip.vue),
+ * so it is positioned in viewport coordinates and never clipped by an
+ * overflow container.
+ * -------------------------------------------------------------------------- */
+
+.glossary-term {
+  border-bottom: 1px dashed var(--vp-c-brand-1);
+  cursor: help;
+}
+
+.glossary-term:hover,
+.glossary-term:focus-visible {
+  color: var(--vp-c-brand-1);
+  border-bottom-style: solid;
+  outline: none;
+}
+
+.glossary-card {
+  position: fixed;
+  z-index: 100;
+  max-width: min(340px, calc(100vw - 20px));
+  padding: 12px 14px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-elv);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.glossary-card__term {
+  margin: 0 0 4px;
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+
+.glossary-card__def {
+  margin: 0;
+  color: var(--vp-c-text-2);
+}
+
+.glossary-card__link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--vp-c-brand-1);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.glossary-card__link:hover {
+  text-decoration: underline;
+}

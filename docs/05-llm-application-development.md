@@ -4,6 +4,15 @@
 
 An Agentic AI Engineer spends most of their working day inside one narrow interface: a chat-style API that takes a list of messages and returns text, tool calls, or structured data. Everything that makes an "agent" feel intelligent — planning, tool use, memory, retrieval, self-correction — is built on top of that single primitive, repeated in a loop. This chapter covers how to work with that primitive across the four model families you will encounter on the job: Anthropic's Claude, OpenAI's GPT models, Google's Gemini, and self-hosted open-weight models (Llama and friends, served through Ollama or vLLM). You'll learn the prompting patterns that make an LLM behave like a reliable agent rather than a chatbot, how to manage the context window so cost and latency stay predictable, how retrieval-augmented generation (RAG) turns an LLM into a system that can answer from your data instead of its training data, how the major provider APIs differ in shape, and how to evaluate whether an agent's output can be trusted. This is the technical core of the role — everything else (API design, deployment, monitoring) exists to support this loop running safely in production.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Inside the Model](./foundations/F03-inside-the-model.md) — for tokens and the KV cache — the mechanism that makes prompt caching possible at all.
+- [Embeddings & Vector Indexes](./foundations/F04-embeddings-and-vector-indexes.md) — for what happens inside the vector store this chapter treats as a black box.
+- [Document Ingestion & Index Freshness](./foundations/F05-document-ingestion-and-index-freshness.md) — for how documents get into that store, and how they go stale.
+
 ## What you'll be able to do after this chapter
 
 - Write system prompts and tool/function-calling schemas that reliably steer agent behavior across Claude, GPT, and Gemini

@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
+import { glossaryPlugin, loadGlossary } from './glossary'
 
 // ---------------------------------------------------------------------------
 // The docs are written by several agents working in parallel, so the file
@@ -130,6 +131,12 @@ export default withMermaid(
       theme: {
         light: 'github-light',
         dark: 'github-dark-dimmed',
+      },
+      // Hover definitions, driven by docs/GLOSSARY.md. Loaded once here rather
+      // than per-page; if the file is missing the plugin is a no-op so the
+      // build still succeeds.
+      config: (md) => {
+        glossaryPlugin(md, loadGlossary(resolve(currentDir, '../docs/GLOSSARY.md')))
       },
     },
 

@@ -4,6 +4,14 @@
 
 An agentic AI engineer rarely trains models from scratch. The day-to-day work is different: loading a pretrained model and running inference efficiently, wrangling messy input data into the tensors a model expects, post-processing model outputs (embeddings, logits, probabilities) into something an agent's decision logic can use, and gluing all of this into a reliable pipeline that an LLM-driven agent can call. Five libraries cover almost all of that surface area: **NumPy** and **Pandas** for numerical and tabular data wrangling, **PyTorch** and **TensorFlow** for loading and running neural network models (embeddings, classifiers, rerankers, vision encoders), and **Scikit-Learn** for the classical ML components that support an agent pipeline — a lightweight intent classifier, a clustering step over embeddings, or a similarity search. You do not need to be a research scientist to use these tools well; you need to know the 20% of each library's API that shows up constantly in production agent code, and know it well enough to debug it at 2am.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for type hints and the packaging setup these examples assume.
+- [Inside the Model](./foundations/F03-inside-the-model.md) — if you want to know what the model is doing between `tokenizer(...)` and the embeddings you get back.
+
 ## What you'll be able to do after this chapter
 
 - Perform and reason about vectorized array operations in NumPy, and know why vectorization matters for pipeline performance.

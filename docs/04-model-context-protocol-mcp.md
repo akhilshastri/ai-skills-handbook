@@ -4,6 +4,15 @@
 
 Every LLM-based agent eventually needs to do something outside the model: read a file, query a database, call an API, search the web. Before MCP, each integration was bespoke — a custom function-calling schema wired directly into one specific agent framework, unreusable anywhere else. The **Model Context Protocol**, introduced by Anthropic in late 2024 and now developed as an open, community-governed standard, solves this by defining one protocol for how an AI application exposes tools, data, and prompt templates to a model, and how a model-hosting application discovers and calls them. For an agentic AI engineer, MCP is quickly becoming what REST was for web APIs: the default way an agent's "hands" (tools) and "eyes" (data resources) get built, shared, and connected, regardless of which model or agent framework is on the other end. Knowing how to build an MCP server, wire it into a host like Claude Code or Claude Desktop, and reason about its security model is now a core, interview-tested skill for the role.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for the decorator and type-hint machinery the Python SDK uses.
+- [TypeScript for AI Services](./foundations/F02-typescript-for-ai-services.md) — for the Zod → JSON Schema pattern in the TypeScript server.
+- [Auth, Identity & Secrets](./foundations/F06-auth-identity-and-secrets.md) — **if you are deploying a remote MCP server** — MCP authorization is built on OAuth 2.1 and this chapter does not cover it.
+
 ## What you'll be able to do after this chapter
 
 - Explain the problem MCP solves and how the host/client/server architecture maps to a running agent system.

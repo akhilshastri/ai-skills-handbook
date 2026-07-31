@@ -4,6 +4,14 @@
 
 Every security model you have used before rests on a boundary the runtime enforces: a prepared statement keeps a parameter from becoming an operator, an escaped string keeps user text from becoming markup, a process boundary keeps one program out of another's memory. An LLM agent has no such boundary. The system prompt, the user's message, a retrieved document, and a tool result all arrive at the model as one flat token stream, and "this part is an instruction" is a role the model infers from content rather than a property anything guarantees. Give that model tools, and any text it reads can become an action it takes. This chapter is about designing agents so that stays survivable: where the trust boundary actually sits, which combinations of capabilities are unsafe, how to scope tools and credentials so a successful injection buys the attacker almost nothing, and what isolation technology genuinely protects against versus what people assume it does. It is the security chapter that [Chapter 4](./04-model-context-protocol-mcp.md) and [Chapter 7](./07-software-engineering-practices-for-ai.md) point at.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Auth, Identity & Secrets](./foundations/F06-auth-identity-and-secrets.md) — for how the credentials this chapter scopes are issued and stored.
+- [Containers & Deployment](./foundations/F07-containers-and-deployment.md) — for the container mechanics underneath the isolation section.
+
 ## What you'll be able to do after this chapter
 
 - Identify every place untrusted text enters an agent's context, including the ones that do not look like inputs
@@ -71,7 +79,7 @@ flowchart TB
     L1["Leg 1: untrusted content<br/>inbound email, web page, PDF, ticket body,<br/>third-party tool result, MCP tool description"]
     L2["Leg 2: private data<br/>internal database, secrets, source repos,<br/>other users' records"]
     L3["Leg 3: external communication<br/>outbound HTTP, email, chat post, git push,<br/>image URL in rendered output"]
-    T{{"All three in one session"}}
+    T{"All three in one session"}
     L1 --> T
     L2 --> T
     L3 --> T
@@ -346,7 +354,7 @@ On writes, watch for paths that let a sandboxed process widen its own access on 
 - A token budget per session and a spend cap per tenant.
 - A maximum sub-agent depth and fan-out in multi-agent systems.
 
-This maps to OWASP's LLM10 *Unbounded Consumption*. An injected "keep retrying until it works" turns your agent into a billing attack against you and a load-generation attack against whatever it is retrying; a hard iteration cap ends both. Emit a structured event when a limit trips — a run that hits its tool-call ceiling is a signal, not just a failed job. For how to capture and query those traces, see [F08: Observability and Operations](./foundations/F08-observability-and-operations.md).
+This maps to OWASP's LLM10 *Unbounded Consumption*. An injected "keep retrying until it works" turns your agent into a billing attack against you and a load-generation attack against whatever it is retrying; a hard iteration cap ends both. Emit a structured event when a limit trips — a run that hits its tool-call ceiling is a signal, not just a failed job. For how to capture and query those traces, see [F08: Observability &amp; Tracing](./foundations/F08-observability-and-tracing.md).
 
 ## Output handling
 

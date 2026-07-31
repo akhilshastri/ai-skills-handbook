@@ -4,6 +4,14 @@
 
 An "agent" built on top of an LLM is not a new invention wrapped in a chat interface — it is a thin, very capable reasoning engine bolted onto a set of much older AI concepts: how to represent what the world looks like, how to decide what to do next, how to act when the outcome of an action is uncertain, and how to coordinate when there is more than one decision-maker. Frameworks like LangGraph, CrewAI, and Google's ADK (covered in the next chapter) give you the plumbing — state machines, message buses, tool-calling loops — but the plumbing only produces good behavior if you understand the concepts it is implementing. An Agentic AI Engineer who only knows "call `.invoke()` and hope" will build agents that loop forever, hallucinate plans that ignore preconditions, or silently make bad decisions under uncertainty. This chapter builds the conceptual foundation — knowledge representation, automated planning, decision-making under uncertainty, and multi-agent systems — that explains *why* agent frameworks are shaped the way they are, and gives you the vocabulary to reason about failure modes and design trade-offs rather than just copying framework examples.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Inside the Model](./foundations/F03-inside-the-model.md) — if you have never seen what attention and sampling actually compute.
+- [Embeddings & Vector Indexes](./foundations/F04-embeddings-and-vector-indexes.md) — for the vector-space intuition behind the knowledge-representation section.
+
 ## What you'll be able to do after this chapter
 
 - Choose an appropriate knowledge representation (vector store, knowledge graph, symbolic rules, or a hybrid) for a given agent's memory and grounding needs, and explain the trade-offs.

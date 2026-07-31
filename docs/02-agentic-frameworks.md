@@ -4,6 +4,13 @@
 
 Once you understand the underlying concepts — planning, memory, uncertainty, multi-agent coordination — you still need something to actually run an agent: a loop that calls the LLM, executes tools, manages state across steps, and (for multi-agent systems) routes messages between agents. That's what agentic frameworks provide. They differ enormously in philosophy: some are low-level graph orchestrators that give you full control over state and control flow (LangGraph), some are high-level "batteries included" libraries for the common cases (LangChain, CrewAI), some model agent collaboration as a literal conversation (AutoGen), some are opinionated enterprise SDKs from a specific model vendor (Google ADK), and some are visual, low-code automation platforms with an AI node bolted on (n8n). An Agentic AI Engineer needs to know which tool fits which job — reaching for a heavyweight graph orchestrator to automate a Slack notification is as wrong as reaching for a no-code tool to build a stateful, auditable multi-agent research pipeline. This chapter maps the landscape as it stands in 2026, after a wave of framework consolidation (LangChain/LangGraph both reached 1.0 in October 2025; Microsoft placed AutoGen into maintenance mode in favor of the unified Microsoft Agent Framework), and walks through building a basic agent in the frameworks you're most likely to be asked about.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — if decorators, `async`/`await`, or Pydantic schemas are unfamiliar — every framework here leans on all three.
+
 ## What you'll be able to do after this chapter
 
 - Explain what problem each of LangGraph, LangChain, AutoGen, CrewAI, Google ADK, and n8n solves, and pick the right one for a given project's constraints (control vs. speed, code-first vs. low-code, single-agent vs. multi-agent).

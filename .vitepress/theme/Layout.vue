@@ -3,6 +3,7 @@ import DefaultTheme from 'vitepress/theme'
 import ReadingProgressBar from './components/ReadingProgressBar.vue'
 import ReadingTime from './components/ReadingTime.vue'
 import ShortcutsOverlay from './components/ShortcutsOverlay.vue'
+import GlossaryTooltip from './GlossaryTooltip.vue'
 import { isShortcutsHelpOpen, useKeyboardShortcuts } from './composables/useKeyboardShortcuts'
 
 const { Layout } = DefaultTheme
@@ -15,6 +16,7 @@ useKeyboardShortcuts()
     <template #layout-top>
       <ReadingProgressBar />
       <ShortcutsOverlay />
+      <GlossaryTooltip />
     </template>
     <template #doc-before>
       <ReadingTime />

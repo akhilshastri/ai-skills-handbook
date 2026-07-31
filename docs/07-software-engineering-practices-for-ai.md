@@ -4,6 +4,15 @@
 
 Building an agentic AI system is still software engineering — but the non-determinism of LLMs, the cost and latency of model calls, and the sheer number of moving parts (prompts, tools, retrieved context, multiple models) break assumptions baked into classic engineering practice. A unit test that asserts on exact string output stops being reliable. A deploy that used to be "build, test, ship" now needs a fourth gate: does the agent still behave well? A dependency that used to be "always up" (your own database) is now a third-party model API you don't control. An Agentic AI Engineer is expected to bring solid fundamentals — git discipline, CI/CD, code review, testing, security — and adapt every one of them to a system that is non-deterministic, calls external inference services, and can take autonomous action. This chapter covers that adaptation: what stays the same, what changes, and what's genuinely new.
 
+## Prerequisites
+
+These chapters stand on their own. Read the matching foundations doc only if the
+topic below is unfamiliar — they are reference, not a gate.
+
+- [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for the pytest patterns behind the testing section.
+- [Containers & Deployment](./foundations/F07-containers-and-deployment.md) — for what the deploy step in these pipelines actually ships.
+- [Observability & Tracing](./foundations/F08-observability-and-tracing.md) — for the traces the monitoring advice here depends on.
+
 ## What you'll be able to do after this chapter
 
 - Structure a repository so prompts, model configs, and experiment results are version-controlled and reviewable like code

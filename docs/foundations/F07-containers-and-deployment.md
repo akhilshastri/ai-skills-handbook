@@ -69,7 +69,13 @@ Configuration reaches a container two ways: **environment variables** (simple va
 **Resource limits** — memory and CPU ceilings set on the container — are where AI workloads misbehave in a distinctive way. A request that pushes memory past its limit gets **OOM-killed**: the kernel (or container runtime) terminates the process outright, with no exception raised inside your application and no stack trace in your logs, because the process didn't get a chance to run any of its own error-handling code. Whoever was waiting on that request doesn't get a clean error response either — they typically see a dropped connection, a timeout, or a generic gateway error (502/504) from whatever sits in front of the container, because nothing ever produced an HTTP response at all. This is what makes it "mysterious": there's no log line, no traceback, just a request that silently vanished mid-flight, and the fix (raise the memory limit, or find the batch size / context length that's blowing past it) only becomes obvious once you know to check the container runtime's OOM events rather than the application's own logs.
 
 ::: tip
-If an inference container is dying under load with no application-level error, check `docker inspect <container> --format='{{.State.OOMKilled}}'` or, on Kubernetes, `kubectl describe pod` for a `Reason: OOMKilled` on the last termination — before spending time reading application code that never got the chance to fail on its own terms.
+If an inference container is dying under load with no application-level error, check the container runtime's OOM flag before spending time reading application code that never got the chance to fail on its own terms:
+
+```bash
+docker inspect <container> --format='{{.State.OOMKilled}}'
+# On Kubernetes, look for "Reason: OOMKilled" on the last termination:
+kubectl describe pod <pod> | grep -A2 "Last State"
+```
 :::
 
 ## Health versus readiness
