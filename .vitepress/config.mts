@@ -122,6 +122,7 @@ export default withMermaid(
   defineConfig({
     title: 'Agentic AI Engineer Handbook',
     description: 'A how-to series for an intermediate-to-advanced developer ramping up on the skills behind a real Agentic AI Engineer job posting.',
+    base: '/handbook/',
     srcDir: '.',
     // README.md would otherwise collide with index.md as the homepage; plan/
     // and CLAUDE.md are working notes for contributors, not reader content.
