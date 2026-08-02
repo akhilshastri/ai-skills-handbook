@@ -168,6 +168,7 @@ Run this with a sample of real (or realistic) queries against both your tuned AN
 
 ## Where this shows up in the handbook
 
+- `docs/11-vector-databases.md` — the operational layer directly above this doc: choosing a store, designing the collection, hybrid retrieval and reranking, multi-tenancy, and running it in production. This doc explains what's inside the index; chapter 11 explains what to do with it.
 - `docs/05-llm-application-development.md` — the RAG pipeline's retrieval step (embed the query, vector search, optional hybrid BM25, rerank) assumes the index internals this doc explains.
 - `docs/08-system-and-data-architecture-patterns.md` — the managed-vs-self-hosted vector database decision (pgvector or otherwise) sits on top of the index types this doc covers; this doc explains what's actually inside either choice.
 - `docs/foundations/F05-document-ingestion-and-index-freshness.md` — the write-path sibling doc: chunking and parsing decisions that determine what actually gets embedded and indexed.

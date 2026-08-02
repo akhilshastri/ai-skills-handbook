@@ -11,6 +11,7 @@ topic below is unfamiliar — they are reference, not a gate.
 
 - [Inside the Model](./foundations/F03-inside-the-model.md) — for tokens and the KV cache — the mechanism that makes prompt caching possible at all.
 - [Embeddings & Vector Indexes](./foundations/F04-embeddings-and-vector-indexes.md) — for what happens inside the vector store this chapter treats as a black box.
+- [Vector Databases](./11-vector-databases.md) — for choosing, designing, and operating that store, and for the hybrid-retrieval and reranking pipeline that decides which chunks this chapter's prompts ever see.
 - [Document Ingestion & Index Freshness](./foundations/F05-document-ingestion-and-index-freshness.md) — for how documents get into that store, and how they go stale.
 
 ## What you'll be able to do after this chapter

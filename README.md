@@ -27,7 +27,7 @@ The Markdown under `docs/` is the single source of truth and stays readable on i
 | 6 | Designing robust APIs for AI services | [06 — API Design for AI Services](docs/06-api-design-for-ai-services.md) |
 | 7 | Git, CI/CD, testing, code review, agile, resiliency, security | [07 — Software Engineering Practices for AI](docs/07-software-engineering-practices-for-ai.md) |
 | 8 | Application/data architecture: API-first, microservices, event-driven, managed platforms | [08 — System & Data Architecture Patterns](docs/08-system-and-data-architecture-patterns.md) |
-| — | *Not in the posting, but asked about in interviews* | [09 — State of the Market](docs/09-state-of-the-market.md) · [10 — Running Agents Safely](docs/10-running-agents-safely.md) |
+| — | *Not in the posting, but asked about in interviews* | [09 — State of the Market](docs/09-state-of-the-market.md) · [10 — Running Agents Safely](docs/10-running-agents-safely.md) · [11 — Vector Databases](docs/11-vector-databases.md) |
 
 ## Foundations — the stack the chapters assume
 
@@ -64,16 +64,18 @@ flowchart TD
     B --> D[04. Model Context Protocol]
     C --> E[05. LLM Application Development]
     D --> E
+    E --> K[11. Vector Databases]
     E --> F[06. API Design for AI Services]
     F --> G[07. SW Engineering Practices]
     G --> H[08. System & Data Architecture]
+    K --> H
     H --> I[10. Running Agents Safely]
     I --> J[09. State of the Market]
 ```
 
 1. **Foundations first** — [01](docs/01-core-ai-agentic-concepts.md) gives you the vocabulary every framework in [02](docs/02-agentic-frameworks.md) implements underneath.
 2. **Framework + tooling layer** — [02](docs/02-agentic-frameworks.md), [03](docs/03-ml-frameworks-and-libraries.md), [04](docs/04-model-context-protocol-mcp.md) in any order once you've done 01.
-3. **Model layer** — [05](docs/05-llm-application-development.md) ties frameworks and MCP together around the LLM: prompting, context, RAG, evaluation.
+3. **Model layer** — [05](docs/05-llm-application-development.md) ties frameworks and MCP together around the LLM: prompting, context, RAG, evaluation. [11](docs/11-vector-databases.md) follows directly from it if you're building retrieval, and goes deep on the store 05 treats as a black box.
 4. **Productionization** — [06](docs/06-api-design-for-ai-services.md), [07](docs/07-software-engineering-practices-for-ai.md), [08](docs/08-system-and-data-architecture-patterns.md).
 5. **Then safety, then the market** — [10](docs/10-running-agents-safely.md) needs the whole stack in your head to land. [09](docs/09-state-of-the-market.md) is best read last and re-read often.
 
@@ -100,15 +102,15 @@ flowchart TD
 | 08 — System & Data Architecture | 3 | 14 | | F08 — Observability & Tracing | 1 | 6 |
 | 09 — State of the Market | 2 | 17 | | F09 — Python Web Frameworks | 5 | 10 |
 | 10 — Running Agents Safely | 3 | 12 | | F10 — PySpark & Distributed Data | 3 | 7 |
-| | | | | F11 — Python Internals | 6 | 8 |
+| 11 — Vector Databases | 4 | 12 | | F11 — Python Internals | 6 | 8 |
 | | | | | F12 — Python vs JS/TS | 3 | 6 |
 | | | | | F13 — Python Package Toolbelt | 1 | 11 |
 
-**23 docs · 63 diagrams · 206 verified source links · 146 glossary terms.**
+**24 docs · 67 diagrams · 218 verified source links · 154 glossary terms.**
 
 Counts recounted from the files on 2026-08-02 rather than carried forward — the previous total of 174 source links was an overcount.
 
-Three docs carry more sources than the 6–12 house convention, each on purpose. Chapter 09's entire value is that every claim about a fast-moving market is individually traceable. F09 covers four frameworks, and F13 covers a dozen packages; neither can be sourced honestly inside six links.
+Four docs carry more sources than the 6–12 house convention, each on purpose. Chapter 09's entire value is that every claim about a fast-moving market is individually traceable, and chapter 11 cites each product claim to that product's own docs rather than to a comparison. F09 covers four frameworks, and F13 covers a dozen packages; neither can be sourced honestly inside six links.
 
 ## Notes on currency
 

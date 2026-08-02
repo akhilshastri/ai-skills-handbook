@@ -200,7 +200,7 @@ with Session(engine) as session:
 
 ## 6. Vector-store clients
 
-This section covers **only the client surface** — the Python calls you write and how they fail. `F04` owns how HNSW and IVF actually work; `docs/08` owns build-versus-buy; `docs/05` owns retrieval strategy. What follows assumes those decisions are made.
+This section covers **only the client surface** — the Python calls you write and how they fail. [`docs/11`](../11-vector-databases.md) owns the vector store as a system: choosing one, designing the collection, hybrid retrieval, multi-tenancy, and production operation. `F04` owns how HNSW and IVF actually work; `docs/08` owns build-versus-buy; `docs/05` owns retrieval strategy. What follows assumes those decisions are made.
 
 ```mermaid
 flowchart TD
