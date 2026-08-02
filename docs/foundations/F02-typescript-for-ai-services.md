@@ -17,6 +17,8 @@ Most of this handbook's code is Python, because most of the AI/ML ecosystem — 
 
 TypeScript is a strong choice for the layer *around* a model call: API routes, an MCP server meant to run inside a Node/Bun-based toolchain (a VS Code extension, a CLI), a streaming backend for a web app. It's the obvious choice specifically when the **consumer** is already a TypeScript codebase — a Next.js app calling a model from its own backend doesn't benefit from a second language and a network hop just to reach "the AI part."
 
+[F12 — Python vs JavaScript/TypeScript](./F12-python-vs-javascript-typescript.md) works through the language-level comparison behind this section — type systems, concurrency models, object models, and the gotchas that survive code review. This section is the decision; that doc is the reasoning.
+
 It's the wrong choice where the work is numerical or research-grade: there's no TypeScript equivalent of PyTorch, scikit-learn, or the eval/data tooling that leans on NumPy and Pandas (docs/03 owns that ecosystem). Training a model, running local tensor inference, or building a statistically serious eval harness is Python's territory regardless of what language the surrounding service is written in. The realistic split on a real team: Python for anything numerical or model-adjacent, TypeScript for the request/response and orchestration layer wrapped around it — and MCP servers can legitimately go either way, since the protocol (docs/04) doesn't care which SDK implements it.
 
 ---

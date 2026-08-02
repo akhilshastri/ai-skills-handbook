@@ -43,8 +43,15 @@ A "React" requirement really means JavaScript, the build tooling, and the surrou
 | [F06 — Auth, Identity & Secrets](docs/foundations/F06-auth-identity-and-secrets.md) | OAuth 2.1, PKCE, MCP authorization, CIMD, JWTs, secrets | 04, 06, 10 |
 | [F07 — Containers & Deployment](docs/foundations/F07-containers-and-deployment.md) | Images, model weights, readiness vs. liveness, Kubernetes when | 07, 08, 10 |
 | [F08 — Observability & Tracing](docs/foundations/F08-observability-and-tracing.md) | OTel GenAI conventions, agent-loop spans, token/cost metrics | 07, 08 |
+| [F09 — Python Web Frameworks](docs/foundations/F09-python-web-frameworks.md) | WSGI vs ASGI, FastAPI DI & lifespan, Flask contexts, Django async ORM, Streamlit's rerun model, worker sizing | 02, 06, 07, 08 |
+| [F10 — PySpark & Distributed Data](docs/foundations/F10-pyspark-and-distributed-data.md) | Driver/executor, the shuffle boundary, skew, Arrow UDFs, `mapInPandas` for batch embedding, Structured Streaming | 03, 05, 08 |
+| [F11 — Python Internals & Interview Scenarios](docs/foundations/F11-python-internals-and-interview-scenarios.md) | Object model, descriptors, MRO, the GIL & free threading, refcount vs cycle GC, performance idioms, interview drills | 02, 03, 07 |
+| [F12 — Python vs JavaScript/TypeScript](docs/foundations/F12-python-vs-javascript-typescript.md) | Structural vs nominal typing, type erasure, concurrency models, prototypes vs MRO, the gotcha table, packaging | 04, 06 |
+| [F13 — The Python Package Toolbelt](docs/foundations/F13-python-package-toolbelt.md) | `httpx`, `tenacity`, `pydantic-settings`, Polars/DuckDB, SQLAlchemy 2.0, vector-store clients, `ruff`, `structlog` | 02, 05, 06, 07 |
 
 Plus [GLOSSARY.md](docs/GLOSSARY.md) — every term defined once, and the source of the site's hover definitions.
+
+**F09–F13 are the Python-depth tier**, added 2026-08-02. F01 teaches the language features this stack uses; these five cover the frameworks built on them, the runtime underneath them, the cross-language comparison around them, and the packages beside them. One caveat worth stating up front: [F13](docs/foundations/F13-python-package-toolbelt.md) names products rather than mechanisms, so it is **deliberately marked perishable** — it ages like chapter 09, not like the rest of the foundations tier.
 
 ## Suggested reading order
 
@@ -91,18 +98,24 @@ flowchart TD
 | 06 — API Design for AI Services | 3 | 9 | | F06 — Auth, Identity & Secrets | 1 | 8 |
 | 07 — SW Engineering Practices | 3 | 10 | | F07 — Containers & Deployment | 1 | 6 |
 | 08 — System & Data Architecture | 3 | 14 | | F08 — Observability & Tracing | 1 | 6 |
-| 09 — State of the Market | 2 | 17 | | | | |
-| 10 — Running Agents Safely | 3 | 12 | | | | |
+| 09 — State of the Market | 2 | 17 | | F09 — Python Web Frameworks | 5 | 10 |
+| 10 — Running Agents Safely | 3 | 12 | | F10 — PySpark & Distributed Data | 3 | 7 |
+| | | | | F11 — Python Internals | 6 | 8 |
+| | | | | F12 — Python vs JS/TS | 3 | 6 |
+| | | | | F13 — Python Package Toolbelt | 1 | 11 |
 
-**18 docs · 45 diagrams · 174 verified source links · 119 glossary terms.**
+**23 docs · 63 diagrams · 206 verified source links · 146 glossary terms.**
 
-Chapter 09 carries more sources than the 6–12 house convention on purpose: its entire value is that every claim about a fast-moving market is individually traceable.
+Counts recounted from the files on 2026-08-02 rather than carried forward — the previous total of 174 source links was an overcount.
+
+Three docs carry more sources than the 6–12 house convention, each on purpose. Chapter 09's entire value is that every claim about a fast-moving market is individually traceable. F09 covers four frameworks, and F13 covers a dozen packages; neither can be sourced honestly inside six links.
 
 ## Notes on currency
 
-Agentic-AI tooling moves month to month. Everything version-specific here was re-verified against live sources on **2026-07-31** — not carried over from a previous session or from model training data. That pass caught real drift, including a breaking MCP spec revision, a stale model lineup, and several moved or dead documentation links.
+Agentic-AI tooling moves month to month. Everything version-specific here was re-verified against live sources on **2026-07-31**, and the Python-depth tier (F09–F13) on **2026-08-02** — not carried over from a previous session or from model training data. Those passes caught real drift, including a breaking MCP spec revision, a stale model lineup, and several moved or dead documentation links. The August pass found two more moved domains: Spark's Structured Streaming guide split into sub-pages, and the Pydantic docs moved host again.
 
-Two things to re-check before relying on them:
+Three things to re-check before relying on them:
 
 - **[09 — State of the Market](docs/09-state-of-the-market.md)** is a dated snapshot and ages in weeks, not years. It ships with its own "How to re-verify this chapter" checklist for exactly that reason.
-- **The foundations tier is deliberately product-light** — mechanisms, not vendors (HNSW rather than a vector-DB comparison, the OTel spec rather than a tool). That's what keeps it stable while the chapters churn.
+- **[F13 — The Python Package Toolbelt](docs/foundations/F13-python-package-toolbelt.md)** names products rather than mechanisms, and says so in its own header. Section 1 — how to audit a dependency — is the part with a long shelf life.
+- **The rest of the foundations tier is deliberately product-light** — mechanisms, not vendors (HNSW rather than a vector-DB comparison, the OTel spec rather than a tool). That's what keeps it stable while the chapters churn. F09 and F10 name frameworks, but WSGI/ASGI and Spark's execution model are the durable content underneath them.

@@ -11,6 +11,8 @@ topic below is unfamiliar — they are reference, not a gate.
 
 - [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for type hints and the packaging setup these examples assume.
 - [Inside the Model](./foundations/F03-inside-the-model.md) — if you want to know what the model is doing between `tokenizer(...)` and the embeddings you get back.
+- [PySpark & Distributed Data Processing](./foundations/F10-pyspark-and-distributed-data.md) — for when the dataset outgrows one machine and Pandas stops being an option.
+- [Python Internals & Interview Scenarios](./foundations/F11-python-internals-and-interview-scenarios.md) — for why these libraries genuinely use every core despite the GIL.
 
 ## What you'll be able to do after this chapter
 

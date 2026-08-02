@@ -11,6 +11,7 @@ topic below is unfamiliar — they are reference, not a gate.
 
 - [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for the async and generator machinery behind streaming responses.
 - [Auth, Identity & Secrets](./foundations/F06-auth-identity-and-secrets.md) — for the authentication layer these endpoints assume exists.
+- [Python Web Frameworks](./foundations/F09-python-web-frameworks.md) — for the framework mechanism under these endpoints: WSGI vs ASGI, and why a blocking handler stops the streaming this chapter designs.
 
 ## What you'll be able to do after this chapter
 

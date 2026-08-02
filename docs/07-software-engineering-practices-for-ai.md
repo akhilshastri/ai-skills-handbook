@@ -12,6 +12,8 @@ topic below is unfamiliar — they are reference, not a gate.
 - [Python for AI Engineering](./foundations/F01-python-for-ai-engineering.md) — for the pytest patterns behind the testing section.
 - [Containers & Deployment](./foundations/F07-containers-and-deployment.md) — for what the deploy step in these pipelines actually ships.
 - [Observability & Tracing](./foundations/F08-observability-and-tracing.md) — for the traces the monitoring advice here depends on.
+- [Python Internals & Interview Scenarios](./foundations/F11-python-internals-and-interview-scenarios.md) — for diagnosing the memory and concurrency failures this chapter tells you to be resilient to.
+- [The Python Package Toolbelt](./foundations/F13-python-package-toolbelt.md) — for the concrete linting, typing, and testing packages behind these quality gates.
 
 ## What you'll be able to do after this chapter
 

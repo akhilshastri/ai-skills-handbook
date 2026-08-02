@@ -12,6 +12,8 @@ topic below is unfamiliar — they are reference, not a gate.
 - [Embeddings & Vector Indexes](./foundations/F04-embeddings-and-vector-indexes.md) — for the index internals behind the pgvector-vs-managed decision.
 - [Containers & Deployment](./foundations/F07-containers-and-deployment.md) — for how each service in these diagrams is actually built and run.
 - [Observability & Tracing](./foundations/F08-observability-and-tracing.md) — for tracing a request across the service boundaries drawn here.
+- [PySpark & Distributed Data Processing](./foundations/F10-pyspark-and-distributed-data.md) — for the batch and streaming machinery under the data-pipeline half of these patterns.
+- [The Python Package Toolbelt](./foundations/F13-python-package-toolbelt.md) — for the client-side calls and queue options these architectures are assembled from.
 
 ## What you'll be able to do after this chapter
 

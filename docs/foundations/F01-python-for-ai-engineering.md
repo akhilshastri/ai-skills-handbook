@@ -388,6 +388,13 @@ Notice what's being asserted: not the exact text of a model response, but the *b
 - `docs/06-api-design-for-ai-services.md` — the FastAPI `@app.post` SSE-streaming example combines a decorator factory (section 2) with an async generator (section 4).
 - `docs/07-software-engineering-practices-for-ai.md` — the pytest patterns in section 6 are the mechanical layer underneath that chapter's discussion of testing and evaluating non-deterministic systems.
 
+Four foundations docs continue directly from this one:
+
+- [F09 — Python Web Frameworks](./F09-python-web-frameworks.md) — where the decorators of section 2 and the async rules of section 3 become FastAPI, Django, Flask, and Streamlit.
+- [F11 — Python Internals & Interview Scenarios](./F11-python-internals-and-interview-scenarios.md) — the CPython runtime underneath everything here: what a decorator's closure captures, what the GIL actually serialises, and why a worker's memory grows.
+- [F12 — Python vs JavaScript/TypeScript](./F12-python-vs-javascript-typescript.md) — the same concepts side by side with the TypeScript half of this stack.
+- [F13 — The Python Package Toolbelt](./F13-python-package-toolbelt.md) — the packages that surround this language core in a real service.
+
 ## Sources & further reading
 
 - [Models — Pydantic](https://pydantic.dev/docs/validation/latest/concepts/models/) — official Pydantic v2 docs for `BaseModel`, validation, and `Field`.
