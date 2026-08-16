@@ -48,10 +48,13 @@ A "React" requirement really means JavaScript, the build tooling, and the surrou
 | [F11 — Python Internals & Interview Scenarios](docs/foundations/F11-python-internals-and-interview-scenarios.md) | Object model, descriptors, MRO, the GIL & free threading, refcount vs cycle GC, performance idioms, interview drills | 02, 03, 07 |
 | [F12 — Python vs JavaScript/TypeScript](docs/foundations/F12-python-vs-javascript-typescript.md) | Structural vs nominal typing, type erasure, concurrency models, prototypes vs MRO, the gotcha table, packaging | 04, 06 |
 | [F13 — The Python Package Toolbelt](docs/foundations/F13-python-package-toolbelt.md) | `httpx`, `tenacity`, `pydantic-settings`, Polars/DuckDB, SQLAlchemy 2.0, vector-store clients, `ruff`, `structlog` | 02, 05, 06, 07 |
+| [F14 — Python for JavaScript Developers](docs/foundations/F14-python-for-javascript-developers.md) | Control flow, `switch`'s Python replacements, collections, functions, classes, generators, and `asyncio` — taught from JS, syntax first | F01, F11, F12 |
 
 Plus [GLOSSARY.md](docs/GLOSSARY.md) — every term defined once, and the source of the site's hover definitions.
 
 **F09–F13 are the Python-depth tier**, added 2026-08-02. F01 teaches the language features this stack uses; these five cover the frameworks built on them, the runtime underneath them, the cross-language comparison around them, and the packages beside them. One caveat worth stating up front: [F13](docs/foundations/F13-python-package-toolbelt.md) names products rather than mechanisms, so it is **deliberately marked perishable** — it ages like chapter 09, not like the rest of the foundations tier.
+
+**F14, added 2026-08-16, is the on-ramp before all of the above.** F01 and F12 both explicitly assume Python fluency; F14 is what to read first if you don't have it yet — Python syntax taught in the order a JavaScript or Node developer needs it, with JS side by side at every step.
 
 ## Suggested reading order
 
@@ -105,10 +108,11 @@ flowchart TD
 | 11 — Vector Databases | 4 | 12 | | F11 — Python Internals | 6 | 8 |
 | | | | | F12 — Python vs JS/TS | 3 | 6 |
 | | | | | F13 — Python Package Toolbelt | 1 | 11 |
+| | | | | F14 — Python for JS Developers | 3 | 10 |
 
-**24 docs · 67 diagrams · 218 verified source links · 154 glossary terms.**
+**25 docs · 70 diagrams · 228 verified source links · 155 glossary terms.**
 
-Counts recounted from the files on 2026-08-02 rather than carried forward — the previous total of 174 source links was an overcount.
+Counts recounted from the files on 2026-08-16 rather than carried forward — the previous total of 174 source links was an overcount, corrected 2026-08-02.
 
 Four docs carry more sources than the 6–12 house convention, each on purpose. Chapter 09's entire value is that every claim about a fast-moving market is individually traceable, and chapter 11 cites each product claim to that product's own docs rather than to a comparison. F09 covers four frameworks, and F13 covers a dozen packages; neither can be sourced honestly inside six links.
 
