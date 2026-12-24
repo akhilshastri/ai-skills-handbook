@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Agentic AI Engineer
   text: Handbook
-  tagline: A how-to series for an intermediate-to-advanced developer ramping up on the skills behind a real Agentic AI Engineer job posting. Two tiers, 18 docs, every source link fetched and verified.
+  tagline: A how-to series for an intermediate-to-advanced developer ramping up on the skills behind a real Agentic AI Engineer job posting. Two tiers, 25 docs, every source link fetched and verified.
   actions:
     - theme: brand
       text: Start with Chapter 01
@@ -17,12 +17,12 @@ hero:
       link: /docs/GLOSSARY
 
 features:
-  - title: Chapters 01–10
-    details: One per job requirement — core AI concepts, agentic frameworks, ML libraries, MCP, LLM app development, API design, engineering practices, and architecture. Plus the state of the market and how to run agents safely.
+  - title: Chapters 01–11
+    details: One per job requirement — core AI concepts, agentic frameworks, ML libraries, MCP, LLM app development, API design, engineering practices, and architecture. Plus the state of the market, running agents safely, and vector databases.
     link: /docs/01-core-ai-agentic-concepts
     linkText: Open Chapter 01
-  - title: Foundations F01–F08
-    details: The stack the chapters assume but never teach. Python and TypeScript, what the model actually computes, embeddings and vector indexes, document ingestion, OAuth 2.1, containers, and tracing. Read one only when a chapter says you need it.
+  - title: Foundations F01–F14
+    details: The stack the chapters assume but never teach. Python and TypeScript, what the model actually computes, embeddings and vector indexes, document ingestion, OAuth 2.1, containers, and tracing. Then deeper Python: web frameworks, PySpark, internals, and a path in from JavaScript. Read one only when a chapter says you need it.
     link: /docs/foundations/F03-inside-the-model
     linkText: Inside the Model
   - title: Verified, not guessed
@@ -30,7 +30,7 @@ features:
     link: /docs/09-state-of-the-market
     linkText: State of the market
   - title: Built to be read
-    details: Offline full-text search on Ctrl/Cmd+K, rendered diagrams, hover definitions on 119 technical terms, dark mode, and ? for keyboard shortcuts. The Markdown stays the source of truth and reads fine on its own.
+    details: Offline full-text search on Ctrl/Cmd+K, rendered diagrams, hover definitions on 155 technical terms, dark mode, and ? for keyboard shortcuts. The Markdown stays the source of truth and reads fine on its own.
     link: /docs/GLOSSARY
     linkText: See the glossary
 ---
