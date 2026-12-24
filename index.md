@@ -22,7 +22,7 @@ features:
     link: /docs/01-core-ai-agentic-concepts
     linkText: Open Chapter 01
   - title: Foundations F01–F14
-    details: The stack the chapters assume but never teach. Python and TypeScript, what the model actually computes, embeddings and vector indexes, document ingestion, OAuth 2.1, containers, and tracing. Then deeper Python: web frameworks, PySpark, internals, and a path in from JavaScript. Read one only when a chapter says you need it.
+    details: The stack the chapters assume but never teach. Python and TypeScript, what the model actually computes, embeddings and vector indexes, document ingestion, OAuth 2.1, containers, and tracing. Then deeper Python with web frameworks, PySpark, internals, and a path in from JavaScript. Read one only when a chapter says you need it.
     link: /docs/foundations/F03-inside-the-model
     linkText: Inside the Model
   - title: Verified, not guessed
