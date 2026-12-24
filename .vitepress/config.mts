@@ -123,6 +123,14 @@ export default withMermaid(
     title: 'Agentic AI Engineer Handbook',
     description: 'A how-to series for an intermediate-to-advanced developer ramping up on the skills behind a real Agentic AI Engineer job posting.',
     base: '/ai-skills-handbook/',
+    // `hostname` must include `base`, or every sitemap URL would 404.
+    sitemap: {
+      hostname: 'https://akhilshastri.github.io/ai-skills-handbook/',
+    },
+    // Google Search Console ownership check. Removing it revokes access.
+    head: [
+      ['meta', { name: 'google-site-verification', content: 'xTpSvV1VzbUvb1kNkKZDdgsVjgtn0fybDja8bMseRW8' }],
+    ],
     srcDir: '.',
     // README.md would otherwise collide with index.md as the homepage; plan/
     // and CLAUDE.md are working notes for contributors, not reader content.
