@@ -1,3 +1,7 @@
+---
+description: "Secure LLM agents against prompt injection: the lethal trifecta, per-tool scoping, approval gates, sandboxing, egress allowlists and a worked threat model."
+---
+
 # Running Agents Safely
 
 ## Overview

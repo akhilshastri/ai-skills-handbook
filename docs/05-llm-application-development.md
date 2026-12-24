@@ -1,3 +1,7 @@
+---
+description: "Build LLM applications with Claude, GPT, Gemini and open-weight models: prompting, tool calls, context management, RAG and evaluation."
+---
+
 # LLM Application Development
 
 ## Overview

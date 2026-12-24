@@ -1,3 +1,7 @@
+---
+description: "How vector search works: embedding geometry, cosine vs dot product, HNSW, IVF and PQ indexes, and the trade-offs between recall, latency and memory."
+---
+
 # Embeddings & Vector Indexes
 
 ## Overview

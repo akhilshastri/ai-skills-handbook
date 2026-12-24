@@ -1,3 +1,7 @@
+---
+description: "OAuth 2.1, PKCE, JWTs and secrets for AI systems, including how MCP authorization works and why an MCP server is an OAuth resource server."
+---
+
 # Auth, Identity & Secrets for AI Systems
 
 ## Overview

@@ -1,3 +1,7 @@
+---
+description: "FastAPI, Django, Flask and Streamlit for AI services: WSGI vs ASGI, streaming, keeping model weights loaded, worker sizing and how to choose."
+---
+
 # Python Web Frameworks: FastAPI, Django, Flask & Streamlit
 
 ## Overview

@@ -1,3 +1,7 @@
+---
+description: "TypeScript patterns for AI services and MCP servers: turning Zod schemas into JSON Schema tool definitions, discriminated unions and async iterators."
+---
+
 # TypeScript for AI Services
 
 ## Overview

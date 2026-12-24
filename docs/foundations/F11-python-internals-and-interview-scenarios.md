@@ -1,3 +1,7 @@
+---
+description: "What CPython does under your code: the object model, descriptors, MRO, the GIL and free threading, garbage collection, plus Python interview drills."
+---
+
 # Python Internals & Interview Scenarios
 
 ## Overview

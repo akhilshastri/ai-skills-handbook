@@ -1,3 +1,7 @@
+---
+description: "Python vs JavaScript and TypeScript for working developers: typing, concurrency, prototypes vs MRO, packaging, and the look-alikes that behave differently."
+---
+
 # Python vs JavaScript/TypeScript
 
 ## Overview

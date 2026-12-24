@@ -1,3 +1,7 @@
+---
+description: "A dated snapshot of the agentic AI market: frameworks, models, protocols and what changed, with a source for each claim and steps to re-verify it."
+---
+
 # State of the Market
 
 **Last verified: 2026-07-31**

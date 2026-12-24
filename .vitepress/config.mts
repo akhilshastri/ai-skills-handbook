@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, type DefaultTheme } from 'vitepress'
+import { defineConfig, type DefaultTheme, type HeadConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
 import { glossaryPlugin, loadGlossary } from './glossary'
 
@@ -118,6 +118,45 @@ const estimateReadingMinutes = (raw: string): number => {
   return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE))
 }
 
+// ---------------------------------------------------------------------------
+// Search and link-preview tags. Each page's text comes from its own H1 and its
+// frontmatter `description`, so there is no second list to keep in step.
+// ---------------------------------------------------------------------------
+
+const SITE_NAME = 'Agentic AI Engineer Handbook'
+const SITE_URL = 'https://akhilshastri.github.io/ai-skills-handbook/'
+const AUTHOR = { '@type': 'Person', name: 'Akhil Shastri', url: 'https://github.com/akhilshastri' }
+
+const buildSeoHead = (relativePath: string, title: string, description: string): HeadConfig[] => {
+  const isHome = relativePath === 'index.md'
+  const url = SITE_URL + relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '.html')
+  const image = `${SITE_URL}og.png`
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': isHome ? 'WebSite' : 'TechArticle',
+    [isHome ? 'name' : 'headline']: title,
+    description,
+    url,
+    image,
+    inLanguage: 'en',
+    author: AUTHOR,
+    ...(isHome ? {} : { isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL } }),
+  }
+  return [
+    ['link', { rel: 'canonical', href: url }],
+    ['meta', { property: 'og:type', content: isHome ? 'website' : 'article' }],
+    ['meta', { property: 'og:site_name', content: SITE_NAME }],
+    ['meta', { property: 'og:title', content: title }],
+    ['meta', { property: 'og:description', content: description }],
+    ['meta', { property: 'og:url', content: url }],
+    ['meta', { property: 'og:image', content: image }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['script', { type: 'application/ld+json' }, JSON.stringify(jsonLd).replace(/</g, '\\u003c')],
+  ]
+}
+
 export default withMermaid(
   defineConfig({
     title: 'Agentic AI Engineer Handbook',
@@ -130,7 +169,16 @@ export default withMermaid(
     // Google Search Console ownership check. Removing it revokes access.
     head: [
       ['meta', { name: 'google-site-verification', content: 'xTpSvV1VzbUvb1kNkKZDdgsVjgtn0fybDja8bMseRW8' }],
+      ['meta', { name: 'author', content: 'Akhil Shastri' }],
     ],
+    transformHead({ pageData, siteData }) {
+      if (pageData.isNotFound || pageData.relativePath === '404.md') return []
+      return buildSeoHead(
+        pageData.relativePath,
+        pageData.relativePath === 'index.md' ? SITE_NAME : pageData.title,
+        pageData.description || siteData.description,
+      )
+    },
     srcDir: '.',
     // README.md would otherwise collide with index.md as the homepage; plan/
     // and CLAUDE.md are working notes for contributors, not reader content.

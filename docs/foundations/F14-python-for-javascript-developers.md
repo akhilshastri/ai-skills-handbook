@@ -1,3 +1,7 @@
+---
+description: "Learn Python from JavaScript, side by side: control flow, collections, functions, classes, generators and asyncio, in the order a Node developer needs."
+---
+
 # Python for JavaScript Developers
 
 ## Overview

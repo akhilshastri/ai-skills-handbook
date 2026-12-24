@@ -1,3 +1,7 @@
+---
+description: "The Python features AI frameworks lean on: type hints, Pydantic v2, decorators, asyncio, uv and pytest, for developers who already write Python."
+---
+
 # Python for AI Engineering
 
 ## Overview

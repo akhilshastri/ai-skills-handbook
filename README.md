@@ -116,6 +116,10 @@ Counts recounted from the files on 2026-08-16 rather than carried forward — th
 
 Four docs carry more sources than the 6–12 house convention, each on purpose. Chapter 09's entire value is that every claim about a fast-moving market is individually traceable, and chapter 11 cites each product claim to that product's own docs rather than to a comparison. F09 covers four frameworks, and F13 covers a dozen packages; neither can be sourced honestly inside six links.
 
+## AI assistance
+
+This handbook is AI-assisted: the docs were drafted with AI agents, directed by Akhil Shastri. Each page carries the same label.
+
 ## Notes on currency
 
 Agentic-AI tooling moves month to month. Everything version-specific here was re-verified against live sources on **2026-07-31**, and the Python-depth tier (F09–F13) on **2026-08-02** — not carried over from a previous session or from model training data. Those passes caught real drift, including a breaking MCP spec revision, a stale model lineup, and several moved or dead documentation links. The August pass found two more moved domains: Spark's Structured Streaming guide split into sub-pages, and the Pydantic docs moved host again.

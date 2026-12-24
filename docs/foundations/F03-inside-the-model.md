@@ -1,3 +1,7 @@
+---
+description: "What an LLM actually computes: tokens and BPE, attention, the KV cache, sampling, quantization and LoRA, explained for engineers who build on models."
+---
+
 # Inside the Model: Tokens, Attention & Sampling
 
 ## Overview

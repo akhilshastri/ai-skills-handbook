@@ -1,3 +1,7 @@
+---
+description: "Plain definitions for 155 agentic AI, LLM, RAG, MCP and Python terms, each linked to the section of the handbook that explains it in depth."
+---
+
 # Glossary
 
 Every term below is defined in one canonical place in this handbook. Hovering a term

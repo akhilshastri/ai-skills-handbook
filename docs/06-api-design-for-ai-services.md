@@ -1,3 +1,7 @@
+---
+description: "Design APIs for LLMs and agents: token streaming, stateful sessions, safe retries, rate limits and cost control for slow, non-deterministic services."
+---
+
 # API Design for AI Services
 
 ## Overview

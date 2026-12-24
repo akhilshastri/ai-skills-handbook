@@ -1,3 +1,7 @@
+---
+description: "Vector databases in production: when you need one, collection design, hybrid retrieval and reranking, filtering, real-time ingest, scaling and operations."
+---
+
 # Vector Databases
 
 ## Overview

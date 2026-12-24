@@ -1,3 +1,7 @@
+---
+description: "Package and deploy AI services in containers: smaller images, placing model weights, readiness vs liveness, and when Kubernetes is worth it."
+---
+
 # Containers & Deployment for AI Services
 
 ## Overview

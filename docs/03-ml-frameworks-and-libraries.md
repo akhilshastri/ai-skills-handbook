@@ -1,3 +1,7 @@
+---
+description: "How AI engineers use NumPy, Pandas, PyTorch, TensorFlow and scikit-learn day to day: running inference, preparing data and building reliable pipelines."
+---
+
 # Core ML Frameworks and Libraries
 
 ## Overview

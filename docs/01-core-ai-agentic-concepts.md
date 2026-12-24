@@ -1,3 +1,7 @@
+---
+description: "The AI concepts beneath LLM agents: knowledge representation, automated planning, decisions under uncertainty, and multi-agent coordination, with diagrams."
+---
+
 # Core AI Concepts Underlying Agentic Systems
 
 ## Overview

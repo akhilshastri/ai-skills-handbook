@@ -1,3 +1,7 @@
+---
+description: "Trace LLM agents with OpenTelemetry: GenAI conventions, spans for the agent loop, and token and cost metrics that show what really happened."
+---
+
 # Observability & Tracing for Agent Systems
 
 ## Overview

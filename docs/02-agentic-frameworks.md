@@ -1,3 +1,7 @@
+---
+description: "LangGraph, LangChain, CrewAI, AutoGen, Google ADK and n8n compared for developers: how each one models an agent, with code and a side-by-side view."
+---
+
 # Agentic Frameworks: LangGraph, LangChain, AutoGen, CrewAI, Google ADK, and n8n
 
 ## Overview

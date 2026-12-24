@@ -1,3 +1,7 @@
+---
+description: "A practical guide to the Model Context Protocol (MCP): how AI applications discover and call tools, data and prompts, and how to build and connect servers."
+---
+
 # Model Context Protocol (MCP)
 
 ## Overview

@@ -39,7 +39,7 @@ bun run docs:preview   # serve the static build (SPA — file:// will not work)
 
 ## Chapter authoring conventions
 
-Every file in `docs/` follows the same shape — match it:
+Every file in `docs/` starts with frontmatter holding a unique `description` of 100–160 characters, in double quotes. It becomes the page's search and link-preview text. After that, each file follows the same shape — match it:
 
 1. **Overview** — one paragraph: what the topic is and why it matters for the role.
 2. **Prerequisites** — which `docs/foundations/` docs to read, worded as "only if this is unfamiliar." Foundations are reference, never a gate in front of the series.

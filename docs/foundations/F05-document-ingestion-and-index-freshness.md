@@ -1,3 +1,7 @@
+---
+description: "Build the write path for RAG: parsing PDFs, HTML and tables, choosing chunk boundaries, adding metadata, re-indexing changes and handling deletions."
+---
+
 # Document Ingestion & Index Freshness
 
 ## Overview

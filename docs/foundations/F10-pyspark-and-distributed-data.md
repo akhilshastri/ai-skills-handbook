@@ -1,3 +1,7 @@
+---
+description: "PySpark for AI engineers: when you need Spark, the execution model, shuffles and skew, Arrow UDFs, Structured Streaming and reading the Spark UI."
+---
+
 # PySpark & Distributed Data Processing
 
 ## Overview

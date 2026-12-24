@@ -1,3 +1,7 @@
+---
+description: "The Python packages behind production AI services: httpx, tenacity, pydantic-settings, Polars, DuckDB, SQLAlchemy 2.0, ruff, structlog and how to audit them."
+---
+
 # The Python Package Toolbelt
 
 ## Overview

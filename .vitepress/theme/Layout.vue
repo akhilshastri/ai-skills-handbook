@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DefaultTheme from 'vitepress/theme'
+import AiDisclosure from './components/AiDisclosure.vue'
 import ReadingProgressBar from './components/ReadingProgressBar.vue'
 import ReadingTime from './components/ReadingTime.vue'
 import ShortcutsOverlay from './components/ShortcutsOverlay.vue'
@@ -20,6 +21,10 @@ useKeyboardShortcuts()
     </template>
     <template #doc-before>
       <ReadingTime />
+      <AiDisclosure />
+    </template>
+    <template #home-hero-actions-after>
+      <AiDisclosure class="ai-disclosure-home" />
     </template>
     <template #nav-bar-content-after>
       <button
@@ -36,6 +41,10 @@ useKeyboardShortcuts()
 </template>
 
 <style scoped>
+.ai-disclosure-home {
+  margin: 24px 0 0;
+}
+
 .shortcuts-hint {
   display: flex;
   align-items: center;

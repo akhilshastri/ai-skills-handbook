@@ -1,3 +1,7 @@
+---
+description: "Testing, evals, CI/CD, code review, resiliency and security for AI systems, where model output is non-deterministic and a deploy needs a behaviour check."
+---
+
 # Software Engineering Practices for AI
 
 ## Overview

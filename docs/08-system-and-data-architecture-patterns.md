@@ -1,3 +1,7 @@
+---
+description: "Architecture patterns for agentic AI systems: service boundaries, MCP tool servers, vector stores as a data tier, event-driven design and orchestration."
+---
+
 # System and Data Architecture Patterns
 
 ## Overview
